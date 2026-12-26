@@ -77,7 +77,7 @@ function buildPicks(data){
   const known=knownTitle.get(name);
   items.push({id,title:escapeText(String(x.title).slice(0,210)),ects:x.ects>0&&x.ects<=120?+x.ects:0,
    level:level==='all'?'BA':level,n:null,format:'Check Hub',grade:'Check Hub',tags:inferTags(id,x.title),
-   req:known?.req||[],source:known?.source,link:known?.link,desc:known?.desc,
+   study:usableTopics(x.study)||documentTopics(x),req:known?.req||[],source:known?.source,link:known?.link,desc:known?.desc,
    note:known?.note||'Check the syllabus in KSE Hub for prerequisites.'});
  }
  const fromFile=!fromRound&&!!state.items?.length&&state.onlyMine;
@@ -104,7 +104,7 @@ function retainSelections(){
 }
 function startPicks(){
  if(!inHub())return;
- picks=buildPicks(access.data);roundView=true;
+ picks=buildPicks(access.data);roundView=true;learnFavorites();
  syncCourses();
  f=emptyFilters();order='smart';size=12;section='discover';$('#q').value='';
  render();
@@ -167,18 +167,20 @@ function evaluateCourse(c){
  const prep=20*e.prep/100;
  const personal=forYou(c);
  const community=ratingImpact(personal||rating);
- const rank=interest+prep+24*history.strength+community;
- return {...e,history,rating,personal,community,rank};
+ const content=contentFit(c);
+ const rank=interest+prep+24*history.strength+community+(content?.points||0);
+ return {...e,history,rating,personal,community,content,rank};
 }
 
 function reasons(c,e,full=false){
  const lines=[];
  const add=(icon,txt)=>lines.push('<div>'+ic(icon,15)+'<span>'+txt+'</span></div>');
+ if(e.content)add('magic',contentReason(e.content,full));
  if(e.hits.length)add('magic','Your interest in '+e.hits.map(k=>subjects[k]).join(' and '));
  if(e.met.length)add('check','Background in '+e.met.slice(0,full?5:2).map(k=>skills[k]).join(' and '));
- if(e.history.related?.length){
+ if((full||!e.content)&&e.history.related?.length){
   add('book','Related to '+escapeText(e.history.related.slice(0,full?3:1).join(', ')));
- }else if(e.history.tag&&(full||!e.met.length)){
+ }else if(e.history.tag&&(full||(!e.content&&!e.met.length))){
   const topic=subjects[e.history.tag],n=e.history.examples.length;
   add('book',full?'Related '+topic+' courses in your history include '+escapeText(e.history.examples.slice(0,2).join(' and '))+'.':n+' related '+topic+' course'+(n===1?'':'s')+' in your history');
  }
@@ -211,7 +213,7 @@ function matchHeader(home){
  const warning=access?.warning?'<p role="alert">Check Connected apps in KSE Hub to revoke remaining access.</p>':'';
  panel.innerHTML='<div class="matchHeading"><div><div class="matchSource"><span class="hubDot"></span>KSE Hub · '+source+'<span class="roundStatus '+(h.active?'currentRound':'')+'">'+status+'</span></div>'+
  '<h1>'+(roundView?'Your elective matches':'Course catalog')+'</h1><p>'+data+info+'</p></div><div class="matchTools"><button class="secondary" data-a="connectKse">'+ic('person')+'My KSE data</button><button class="text" data-a="exports">Export my data</button></div></div>'+
- '<div class="interestRow"><b>'+(p.topics.length?'Your interests':'Add interests')+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjects[k]+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+'All interests'+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
+ favoriteStrip()+'<div class="interestRow"><b>'+(p.topics.length?'Your picks':'Add interests')+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjects[k]+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+'All interests'+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
  '<div class="matchLinks"><button class="text" data-a="explainMatch">'+ic('info',16)+'How matching works</button><span>'+ratings+'</span>'+settingsLink()+reviewsLink+action+switcher+'</div>'+partial+warning;
 }
 function explainMatch(){
@@ -225,7 +227,7 @@ function explainMatch(){
  '<button class="secondary" data-a="connectKse">My KSE data</button><button class="primary" data-a="profile">Edit interests</button>');
 }
 function rankingHelp(){
- return '<h4>What affects the order</h4><p>Your selected interests add up to 40 points. Related courses in your history add up to 24, and coverage of suggested preparation adds up to 20. More courses in the same area give progressively smaller boosts.</p><h4>Peer feedback</h4><p>Public averages appear after at least three verified students respond. Ratings adjust the result by up to 16 points. Interest and usefulness each contribute 40%. Difficulty and workload each contribute 10% according to your preferences. Both default to Balanced and can be changed in My profile. Courses without ratings receive no adjustment. Shared favorites count more than shared interests. A favorite is a course you rated 4 or 5 for interest. When three or more verified contributors match, the ranking gives more weight to their scores, up to 80% of the review component. The public average stays visible. Private files are for comparison only.</p>';
+ return '<h4>What affects the order</h4><p>Your selected interests add up to 40 points. Related courses in your history add up to 24, and coverage of suggested preparation adds up to 20. Courses you rate 4 or 5 for interest contribute up to 32 more points for similar content, even with no public ratings. Shared syllabus topics count more than a broad subject match. Repeated evidence gives progressively smaller boosts.</p><h4>Peer feedback</h4><p>Public averages appear after at least three verified students respond. Ratings adjust the result by up to 16 points. Interest and usefulness each contribute 40%. Difficulty and workload each contribute 10% according to your preferences. Both default to Balanced and can be changed in My profile. Courses without ratings receive no adjustment. Shared favorites count more than shared interests. A favorite is a course you rated 4 or 5 for interest. When three or more verified contributors match, the ranking gives more weight to their scores, up to 80% of the review component. The public average stays visible. Private files are for comparison only.</p>';
 }
 function matchClick(a,k){
  if(!picks)return;

@@ -49,6 +49,7 @@ function book(c){const on=p.saved.includes(c.id);return '<button aria-pressed="'
 const ev=c=>evaluateCourse(c);
 function badge(c){
  const e=ev(c);
+ if(e.content)return ic('magic',16)+'Related to a favorite';
  if(e.personal)return ic('peers',16)+reasonsByGroup[e.personal.reason];
  if(e.n)return ic('peers',16)+e.yes+' of '+e.n+' similar peers would retake';
  if(e.met.length)return ic('check',17)+e.met.length+' of '+c.req.length+' topics covered';
@@ -121,7 +122,7 @@ function detail(id){
  const mean=medians[c.level],max=Math.max(c.n,mean)*1.08;
  show(c.title,'<div class="row">'+tile(c)+'<div class="coursecode">'+id+'<span>'+(picks?.ids.has(id)?'KSE elective':levels[c.level]||'Check level')+' · '+c.tags.map(t=>subjects[t]).join(' / ')+'</span></div>'+book(c)+'</div>'+facts(c)+(c.desc?'<p>'+c.desc+'</p>':'')+
  (picks?'<h4>Why this course?</h4>'+reasons(c,e,true):e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
- '<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c)+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
+ electiveSource(c)+'<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c)+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
  (c.source?'<small class="source">'+(c.link?'<a href="'+c.link+'" target="_blank" rel="noopener">'+c.source+'</a>':c.source)+'</small>':'')+
  (c.n==null?'':'<h4>How many students chose it?</h4>'+[[c.id,c.n],['Level median',mean]].map(([name,n])=>'<div class="bar"><span>'+name+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
  '<p class="hint">Counts from your imported catalog. These figures do not measure satisfaction.</p>')+summaryBox(c)+'<h4>Private peer comparison</h4><p>'+peerLine(c)+'</p><div class="row links"><button class="text" data-a="peers">My course reviews</button><a href="https://hub.kse.today/electives" target="_blank" rel="noopener">KSE Hub</a></div>',
@@ -163,7 +164,7 @@ function reset(){f=emptyFilters();if(section==='saved')f.level='all';$('#q').val
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-a]');if(!btn)return;
  const {a,k}=btn.dataset;
- matchClick(a,k);hubClick(a,k,btn);feedbackClick(a,k,btn).catch(()=>msg('Try again. Your data has not been cleared.'));
+ inferenceClick(a,k);matchClick(a,k);hubClick(a,k,btn);feedbackClick(a,k,btn).catch(()=>msg('Try again. Your data has not been cleared.'));
  if(['discover','saved','peers','compare'].includes(a))return go(a);
  if(a==='about')about();
  if(a==='close')modal.close();

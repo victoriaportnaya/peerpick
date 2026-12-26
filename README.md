@@ -20,6 +20,14 @@ Enrolled courses are evidence of subject exposure, without a claim that they wer
 - Chosen interests add up to 40 points, subject history up to 24, and suggested background up to 20.
 - Public averages adjust results by up to 16 points in either direction. Interest and usefulness each account for 40% of the adjustment. Difficulty and workload each account for 10% based on how closely they match the student’s preferred levels. The default is balanced. Choosing **Any** neutralizes a dimension. Missing averages have zero effect.
 
+### Interests from favorite courses
+
+Enable **Learn from favorite courses** on sign-in. PeerPick looks for verified courses you rated 4 or 5 for interest. A 5 has more weight. This feature works with zero public ratings. It adds up to 32 points for shared topics, with smaller contributions from related fields. Your explicit interests remain separate. Public averages and similarity matching never receive the inferred topics.
+
+**Review interests** shows the source for each favorite. The app first uses syllabus topics you added in this tab. For KSE imports, the server looks for available syllabus text, an exact title match in an editorial subject index, or a course description. The index represents a selection of reference syllabi, which may differ from the current term. A proposal is labeled separately. For courses without a matching source the app uses the title and discipline code. No live Google Drive access is required. JSON imports also accept English or Ukrainian text in `syllabus_text`, `syllabus` or `description`. The app keeps recognized labels, discarding the document text.
+
+Hide individual topics or turn the feature off from **Review interests**. Lowering an interest rating below 4 or removing it drops the course from your inferred profile. Automatic interests are recalculated in the current tab after login and rating changes. Syllabus additions to favorites expire with the sign-in.
+
 ### Similar students
 
 After Hub sign-in, **Similar students** uses verified reviews to personalize **Recommended for you**. A favorite means 4 or 5 for interest. With topic matching enabled, selected interests also go to the server for comparison. If you have opted in to help others, PeerPick can bring back shared interests at sign-in when this tab has none. Only topics are restored. Academic grades, manual histories and private notes stay out of this comparison.

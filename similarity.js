@@ -24,7 +24,7 @@ function statusText(){
  const n=courses.filter(c=>isCandidate(c)&&forYou(c)).length;
  if(n)return n+' '+(n===1?'course uses':'courses use')+' reviews from similar students.';
  if((!access?.useTopics||!chosenTopics().length)&&!reviewList().some(x=>x.mine?.interest>=4))return 'Pick interests or give a course 4 or 5 for interest to refine your matches.';
- return 'No group of three similar reviewers yet. Courses with ratings use the public average.';
+ return 'No group of three similar reviewers yet. Your own favorite topics can still guide your matches.';
 }
 function settingsLink(){
  return '<button class="text tasteLink" data-a="tasteSettings">'+ic('peers',16)+'Similar students</button>';

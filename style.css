@@ -91,3 +91,22 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
 .tasteOverview{border-top:1px solid var(--line);padding-top:12px;margin:12px 0 0;color:#5a5471;font-size:.9rem}
 .tasteOverview .badges{margin:0 0 8px}.content .tasteInfo .outcome{margin-top:0}.tasteInfo>p{line-height:1.45}
 @media(max-height:800px){dialog:has(.tasteInfo) .content{padding-block:14px}.tasteInfo .tasteOption{margin-top:10px;padding-top:10px}.tasteInfo>p{margin-bottom:10px}}
+
+/* Topic matches from this student's own favorites */
+.autoStrip{background:#fff;border:1px solid #e1dafa;border-radius:16px;padding:15px 18px;margin:18px 0 10px;box-shadow:0 2px 8px #47357d05}
+.autoLine,.autoLine b,.autoTags,.autoHint{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.autoLine{justify-content:space-between;gap:4px 14px}
+.autoLine b{font-size:1.02rem;color:#302553}.autoLine b svg,.autoHint svg{color:#6c4bc8}
+.autoLine small,.sourceCourse small{display:block;color:#6b6680;margin-top:5px;font-size:.875rem;line-height:1.42}
+.autoLine .text,.autoTags .text,.autoHint .text{font-size:.9rem;min-height:32px}
+.autoTags{margin-top:11px;gap:6px}.autoTags span{font-size:.895rem;font-weight:550;background:#f2efff;color:#5337a0;border-radius:10px;padding:6px 11px;line-height:1.35}
+.autoHint{margin-top:15px;color:#5c5771;font-size:.92rem}
+.sourceCourse{padding:14px 0 10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.sourceCourse strong{font-size:1rem;line-height:1.4}.content .sourceCourse p{margin:6px 0 2px;font-size:.93rem}
+.sourceCourse .text{font-size:.9rem;min-height:32px}.learnPanel .pills{gap:7px}
+.learnPanel .pill{font-size:.91rem;white-space:normal;text-align:left}
+@media(max-width:570px){.autoStrip{padding:12px 13px}.autoLine .text{padding-left:0}.autoTags{margin-top:5px}.autoTags span{font-size:.875rem;padding:5px 8px}.autoHint{align-items:flex-start}.learnPanel .pill{padding-inline:10px}}
+
+.electiveTopics{padding:14px 0 0;margin:16px 0;border-top:1px solid var(--line)}
+.content .electiveTopics small{font-size:.88rem;display:block;margin:5px 0;color:#625d78}
+.electiveTopics .text{font-size:.91rem;margin-top:6px}

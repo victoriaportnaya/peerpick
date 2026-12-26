@@ -182,3 +182,44 @@ await test(`
  console.log('PASS personalized order, public score separation, opt-out, invalid data, stale results and sign-out.');
 })();
 `);
+
+test(`
+{
+ p=blank();peers=[];averages.clear();reviewStatus='offline';
+ const h=row('MSH20','Special topics <one>','enrolled',{year:2025,term:2,study:{source:'reference',topics:['stochastic','probability','optimization']}});
+ const candidate=(id,title,more={})=>row(id,title,'open_for_enrollment',more);
+ const options=[candidate('FIN10','Asset Pricing'),candidate('QST23','Research lab',{syllabus_text:'Markov chains, probability and Brownian motion. Private text.'}),candidate('MATH21','Optimization II'),candidate('MATH22','Graph Theory'),candidate('MSH20','Already completed'),candidate('MATH29','Markov chains',{wait:1})];
+ const grant={course:'MSH20',year:2025,term:2,proof:'private',mine:{interest:5,difficulty:4,workload:3,usefulness:1}};
+ access={infer:true,useTopics:true,token:'demo',expires:Date.now()+30000,reviewable:[grant],data:{history:[h],electives:{session:'Sample',open:true,courses:options}}};
+ startPicks();
+ assert.equal(averages.size,0);assert.equal(first(),'QST23');
+ assert(!byId.MSH20&&!byId.MATH29);
+ detail('QST23');assert(modal.innerHTML.includes('Matching topics'));assert(modal.innerHTML.includes('Add syllabus text'));editStudy('QST23');assert(modal.innerHTML.includes('Use syllabus'));modal.close();
+ assert.equal(picks.learned.syllabi,1);assert.equal(picks.learned.fav.length,1);
+ assert(cards().includes('Special topics &lt;one&gt;'));assert(!cards().includes('Special topics <one>'));
+ assert(!cards().includes('Private text'));assert(!JSON.stringify(byId.QST23).includes('Private text'));
+ assert.equal(ev(byId.QST23).community,0);assert(ev(byId.QST23).content.points>ev(byId.MATH21).content.points);
+ assert.deepEqual(chosenTopics(),[]);assert.deepEqual(p.topics,[]);
+ const atFive=ev(byId.QST23).rank;assert(ev(byId.QST23).content.points<=32);
+ grant.mine.interest=4;learnFavorites();assert(ev(byId.QST23).rank<atFive);
+ grant.mine.interest=3;learnFavorites();assert(!ev(byId.QST23).content);
+ grant.mine.interest=5;learnFavorites();showLearned();
+ assert(modal.innerHTML.includes('Reference syllabus'));assert(!modal.innerHTML.includes('Special topics <one>'));
+ inferenceClick('muteArea','optimization');assert(!picks.learned.active.includes('optimization'));
+ inferenceClick('toggleInference');assert(!ev(byId.QST23).content);
+ inferenceClick('toggleInference');assert(ev(byId.QST23).content);modal.close();
+ access.localSyllabi={MSH20:{topics:['finance'],source:'local'}};learnFavorites();render();assert.equal(first(),'FIN10');
+ delete access.localSyllabi;delete h.study;h.title='Stochastic Processes';learnFavorites();assert.equal(picks.learned.syllabi,0);
+ assert.equal(picks.learned.fav[0].source,'title');assert(ev(byId.QST23).content);
+ grant.mine=null;learnFavorites();assert.equal(picks.learned.fav.length,0);
+ const unverified=parseCatalog(JSON.stringify([{discipline_code:'X1',title:'Studio',syllabus_text:'Time series forecasting. Hidden text.'}]));
+ assert(unverified[0].study.topics.includes('series'));assert(!JSON.stringify(unverified).includes('Hidden text'));
+ assert(detectAreas('Випадкові процеси та теорія ймовірностей',true).includes('probability'));
+ assert(detectAreas('Теорія графів',true).includes('graphs'));
+ assert(!detectAreas('Course aims: Linear algebra.\\nAI policy: Artificial intelligence is not allowed.',true).includes('ai'));
+ assert(!detectAreas('Linear algebra',true).includes('algebra'));
+ assert.deepEqual(detectAreas('https://example.invalid/machine-learning',true),[]);
+ resetConnection();assert(!picks);assert.equal(contentFit(byId['PP-001']),null);
+ console.log('PASS favorites and syllabus overlap without peer ratings, local overrides, weaker ratings, exclusions, language support and sign-out.');
+}
+`);

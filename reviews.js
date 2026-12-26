@@ -87,6 +87,8 @@ async function sendRating(code,action,button){
   const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,scores:action==='save'?scores:undefined,optTopics},true);
   if(owner!==access||!inHub())return;
   entry.mine=out.mine;
+  if(!out.mine||out.mine.interest<4)delete access.localSyllabi?.[code];
+  learnFavorites();
   if(typeof out.sharing==='boolean')sharing=out.sharing;
   similar.clear();
   try{sessionStorage.setItem(authRecord,JSON.stringify(access))}catch{}
