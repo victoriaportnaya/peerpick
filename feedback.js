@@ -46,25 +46,32 @@ function resetConnection(){
 }
 function showConnection(reconnect=false){
  if(inHub()&&!reconnect)return importPreview();
- const selected=new Set(['courses','program','electives',...(reconnect?arr(access?.data?.scopes):[])]);
- const fields=[['courses','My courses','Identify familiar subjects and courses already taken.'],['program','Program','Suggest the appropriate degree level.'],['study_plan','Study plan & minors','See program requirements.'],['electives','Elective round','Import current offerings, choices and waiting lists.'],['schedule','Timetable','Download your classes for one week and term dates.']];
+ const selected=new Set(['courses','program','electives','schedule',...(reconnect?arr(access?.data?.scopes):[])]);
+ const fields=[['courses','My courses','Match subjects and check enrollment for reviews.'],['program','Program','Suggest the appropriate degree level.'],['study_plan','Study plan & minors','See program requirements.'],['electives','Elective round','Import current offerings, choices and waiting lists.'],['schedule','Term dates (Timetable)','Read the academic calendar to verify which terms have ended. No classes are imported by default.']];
  const consent='<p>PeerPick is an independent project by <a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?'For deletion or support, contact '+escapeText(contact)+'.':'')+'</p><p class="outcome">After sign-in, KSE Hub returns you to <b>victoriaportnaya.github.io</b>. The PeerPick server at <b>peerpick-kse.ikucha.chatgpt.site</b> exchanges the one-time code and processes the records you select.</p><details><summary>How PeerPick handles your data</summary><p>Hub shares basic profile data to verify student status. PeerPick discards names and emails. A course-specific identifier allows one editable rating per student. You can delete ratings in Peer reviews.</p><p>Sign-in and selected records stay in this tab for up to one hour. A single-use encrypted transfer expires after two minutes. Applied profile fields stay in this tab until cleared.</p></details>';
  const status=reviewStatus==='loading'?'Checking the server…':reviewStatus==='offline'?'Could not reach PeerPick. Try again later.':'Automatic import is waiting for the KSE app credentials. You can still use files and export your data.';
- show('KSE Hub',hubConnected?consent+'<p class="fine"><b>Get matches automatically after sign-in.</b> Courses, program and electives are selected for recommendations. Uncheck any option to skip it. Grades are excluded.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'" '+(selected.has(key)?'checked':'')+'><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><label id="weekKse" '+(selected.has('schedule')?'':'hidden')+'>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button>':'<button class="primary" data-a="exports">Export my data</button>'));
- if(hubConnected)modal.querySelector('[data-permission="schedule"]').onchange=e=>$('#weekKse').hidden=!e.target.checked;
+ show('KSE Hub',hubConnected?consent+'<p class="fine"><b>Get matches automatically after sign-in.</b> Courses, program and electives help find matches. Courses and term dates let you rate past courses. Uncheck any option to skip it. Grades are excluded.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'" '+(selected.has(key)?'checked':'')+'><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><div id="weekKse" '+(selected.has('schedule')?'':'hidden')+'><label class="optionalWeek"><input type="checkbox" id="includeWeek"> Also import one week of classes</label><label id="weekChoice" hidden>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label></div><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button>':'<button class="primary" data-a="exports">Export my data</button>'));
+ if(hubConnected){
+  modal.querySelector('[data-permission="schedule"]').onchange=e=>{
+   $('#weekKse').hidden=!e.target.checked;
+   if(!e.target.checked){$('#includeWeek').checked=false;$('#weekChoice').hidden=true}
+  };
+  modal.querySelector('#includeWeek').onchange=e=>$('#weekChoice').hidden=!e.target.checked;
+ }
 }
 async function login(){
  if(!hubConnected)return;
  const scopes=[...modal.querySelectorAll('[data-permission]:checked')].map(x=>x.dataset.permission);
- const start=$('#weekFrom').value;
- if(scopes.includes('schedule')&&!start){$('#authInfo').textContent='Choose a date.';return}
+ const includeWeek=scopes.includes('schedule')&&$('#includeWeek').checked;
+ const start=includeWeek?$('#weekFrom').value:'';
+ if(includeWeek&&!start){$('#authInfo').textContent='Choose a date.';return}
  const button=modal.querySelector('[data-a="startKse"]'),hint=$('#authInfo');
  if(button.disabled)return;
  button.disabled=true;hint.textContent='Opening KSE Hub…';
  try{
   const verifier=newKey();
   const proof=enc64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-  const {authorize}=await requestAPI('/v1/login',{scope:scopes.join(' '),proof,week:scopes.includes('schedule')?start:''});
+  const {authorize}=await requestAPI('/v1/login',{scope:scopes.join(' '),proof,week:start});
   if(!button.isConnected||!modal.open)return;
   const auth=new URL(authorize),state=auth.searchParams.get('state');
   if(auth.origin!=='https://api.kse.today'||auth.pathname!=='/apps/oauth/authorize'||
@@ -102,7 +109,7 @@ function importPreview(){
  show('Your KSE data','<p class="outcome">Student status verified. '+(pr?escapeText(pr.name||pr.code):'')+'</p>'+(access.warning?'<p>Check Connected apps in KSE Hub to revoke any remaining access.</p>':'')+(unavailable.length?'<p>Unavailable · '+unavailable.map(escapeText).join(', ')+'</p>':'')+
  chunk('My courses',d.history,cname)+chunk('Study plan',d.plan,cname)+chunk('Minors',d.minors,x=>x.title+' · '+x.codes.join(', '))+
  (r?'<h4>'+escapeText(r.session||'Electives')+' · '+(r.open?'Open':'Closed')+'</h4>'+chunk('Electives',r.courses,x=>cname(x)+' · '+(x.selection||'No selection')+(x.wait?' #'+x.wait:'')):'')+
- chunk('Academic calendar',d.terms,x=>[x.name,x.start,x.end].join(' · '))+chunk('Timetable',d.week,x=>[x.day,x.start+'–'+x.end,x.title].join(' · '))+
+ chunk('Academic calendar',d.terms,x=>[x.name,x.type,x.year,x.term?'Term '+x.term:'',x.start,x.end].filter(Boolean).join(' · '))+chunk('Timetable',d.week,x=>[x.day,x.start+'–'+x.end,x.title].join(' · '))+
  '<button data-a="catalogHub" class="text">Browse course catalog</button><p>Your matches already use these records. Choose Keep background to retain recognized subjects and your degree level in this tab after signing out. You can edit them in My profile.</p><button class="text" data-a="reconnect">Change Hub access</button> · <button class="text" data-a="signOut">Sign out</button>',
  '<button class="secondary" data-a="exports">Export my data</button><button class="primary" data-a="applyKse">Keep background</button>')
 }

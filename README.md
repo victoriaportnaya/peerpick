@@ -13,7 +13,7 @@ PeerPick is an independent, English-language planning tool. It runs as a static 
 
 ## Automatic matching after KSE Hub sign-in
 
-Choose **Login with KSE Hub**. My courses, Program and Elective round are preselected and can be unchecked. After approval, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
+Choose **Login with KSE Hub**. My courses, Program, Elective round and Timetable are preselected and can be unchecked. By default the Timetable permission reads only the academic calendar. Importing a week of classes requires a separate opt-in. After approval, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
 
 Enrolled courses are evidence of subject exposure, without a claim that they were passed. Planned and pre-enrolled courses never count as preparation. Existing courses, plans, requests and waiting lists are excluded from new suggestions. Course titles and codes help identify related areas. The interest buttons change the ranking immediately. Scores are an ordering aid and do not estimate a student's grade or enrollment eligibility.
 
@@ -40,7 +40,7 @@ Deploy the root of the main branch to GitHub Pages. Only static, public files be
 
 ## Feedback and downloads
 
-After a new Hub sign-in, PeerPick offers unrated courses that KSE identifies as completed or passed. Enrollment, plans, local imports and the catalog cannot grant review permission. Skip individual courses or dismiss the prompt. Open **Peer reviews** to resume, edit or remove a rating.
+After a new Hub sign-in, PeerPick offers unrated courses with confirmed enrollment and a matching, finished term in the student’s KSE calendar. The term must have ended before today in Kyiv. This checks participation, not a passing grade. Missing term dates, plans, cancelled enrollments, local imports and the catalog cannot grant review permission. Skip individual courses or dismiss the prompt. Open **Peer reviews** to resume, edit or remove a rating.
 
 Each review has four scores from 1 to 5 for interest, difficulty, workload and usefulness. The summary is the mean of interest and usefulness. Only averages from at least three different verified students are shared. The server checks an expiring permission bound to a single sign-in and course, and uses a separate pseudonym per student and course to enforce one rating. Replacing a rating updates the same record. Earlier unverified submissions stay out of all averages. Private notes stay in the tab.
 

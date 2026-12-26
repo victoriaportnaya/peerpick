@@ -23,15 +23,16 @@ function summaryBox(c){
 }
 function reviewEmpty(){
  if(!inHub())return '<p>Sign in to rate courses from your KSE record.</p><button class="primary" data-a="connectKse">Login with KSE Hub</button>';
- if(!Array.isArray(access.reviewable)||!access.data.history)return '<p>Sign in again with My courses to verify your course history.</p><button class="secondary" data-a="reconnect">Check Hub access</button>';
- return '<p>KSE has not confirmed any completed courses in this import. Enrollment alone cannot unlock ratings.</p>';
+ if(!Array.isArray(access.reviewable)||!access.data.history||!access.data.scopes?.includes('schedule'))return '<p>Sign in with My courses and Timetable to check enrollment and term dates. Your weekly class schedule is optional.</p><button class="secondary" data-a="reconnect">Check Hub access</button>';
+ if(!access.data.terms?.length)return '<p>KSE did not return a calendar for this program. Ratings stay locked until the term dates can be verified.</p><button class="secondary" data-a="reconnect">Retry import</button>';
+ return '<p>No confirmed enrollments match a finished term in your KSE calendar. Ratings open the day after a term ends. Sign in again to refresh your record.</p>';
 }
 function ratingBoard(){
  const list=reviewList(),pending=list.filter(x=>!x.mine),done=list.filter(x=>x.mine);
  const row=x=>'<div class="line verifiedRow"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+x.year+' / '+(x.year+1)+' · Term '+x.term+'</small></span><button class="secondary" data-a="rate" data-k="'+x.code+'">'+(x.mine?'Edit':'Rate')+'</button></div>';
  const rated=[...averages.values()].sort((a,b)=>b.overall-a.overall);
  const previous=courses.filter(c=>readEditingKey(rateId(c))||state.myRatings?.[rateId(c)]);
- return '<section class="panel ratingsPanel"><div class="row"><h2>Rate your courses</h2><button class="text" data-a="reloadRatings">Refresh averages</button></div><p>Only your eligible KSE courses appear here. Your name and individual ratings stay hidden from other students. Averages are public after three verified students respond.</p>'+
+ return '<section class="panel ratingsPanel"><div class="row"><h2>Rate your courses</h2><button class="text" data-a="reloadRatings">Refresh averages</button></div><p>KSE must confirm enrollment and the end of the term. Exam results are not checked. Your name and individual ratings stay hidden from other students. Averages are public after three verified students respond.</p>'+
  (list.length?(pending.length?'<button class="primary" data-a="rateNext">'+ic('star',17)+'Rate next course</button><h4>Not yet rated · '+pending.length+'</h4>'+pending.map(row).join(''):'<p class="outcome">You’ve rated every eligible course.</p>')+(done.length?'<h4>Your ratings · '+done.length+'</h4>'+done.map(row).join(''):''):reviewEmpty())+
  (previous.length?'<details><summary>Retired ratings</summary><p>Earlier unverified scores are excluded. You can still remove them.</p>'+previous.map(c=>'<button class="text" data-a="deleteLegacy" data-k="'+c.id+'">Remove '+c.title+'</button>').join(' ')+'</details>':'')+
  '</section><section class="panel ratingsPanel"><h2>Student averages</h2>'+
@@ -56,9 +57,9 @@ function reviewDialog(code,sequence=false){
  (sequence&&!c.mine&&next?'<button class="secondary" data-a="skipReview" data-k="'+code+'">Skip</button>':'')+
  '<button class="primary" data-a="publishRating" data-k="'+code+'">'+(c.mine?'Update rating':sequence&&next?'Submit &amp; next':'Submit rating')+'</button>';
  show(c.mine?'Edit your rating':'Rate a past course',
- '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+'KSE course record</span><span>'+done+' of '+list.length+' rated</span></div>'+
+ '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+'Enrollment verified · Term ended</span><span>'+done+' of '+list.length+' rated</span></div>'+
  picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+' · Term '+c.term+'</p>'+
- '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>Anonymous to other students. Only averages from three or more students are shown. Submit to help others choose electives.</span></div>'+
+ '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>Only averages from 3+ students are shared. Your name stays private.</span></div>'+
  '<details class="reviewNote"><summary>Private note · this tab only</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">Save note only</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
 }
 function rememberNote(code){

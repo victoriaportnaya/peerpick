@@ -124,3 +124,26 @@ await test(`
  console.log('PASS new sign-in, eligible courses only, skip, save, privacy, edits, removal and no repeat prompts.');
 })()
 `);
+
+Object.assign(ctx,{TextEncoder,btoa});
+elements.set('#includeWeek',{checked:false});
+elements.set('#weekFrom',{value:'2025-02-01'});
+elements.set('#authInfo',{});
+await test(`
+(async()=>{
+ hubConnected=true;
+ showConnection();
+ assert(modal.innerHTML.includes('data-permission="schedule" checked'));
+ assert(!modal.innerHTML.includes('id="includeWeek" checked'));
+ const requested=[];
+ requestAPI=async(_route,options)=>{requested.push(options);throw Error('mock')};
+ let permissions=['courses','schedule'];
+ modal.querySelectorAll=()=>permissions.map(permission=>({dataset:{permission}}));
+ await login();
+ assert.equal(requested[0].week,'');
+ assert.equal(requested[0].scope,'courses schedule');
+ $('#includeWeek').checked=true;await login();assert.equal(requested[1].week,'2025-02-01');
+ permissions=['courses'];await login();assert.equal(requested[2].week,'');
+ console.log('PASS calendar-only access, voluntary week import and timetable opt-out.');
+})();
+`);

@@ -68,3 +68,8 @@ dialog{padding:0;width:min(580px,95vw);max-width:none;border:0;border-radius:22p
 .ratingsPanel details{margin:12px 0}.ratingsPanel summary{cursor:pointer;color:#514093;font-weight:600}.ratingsPanel .scaleBars{max-width:520px}
 @media(min-width:500px) and (max-height:870px){#verifiedReview .scale{position:relative;padding-left:107px}#verifiedReview .scale legend{position:absolute;left:0;top:6px}#verifiedReview #scoreForm{gap:9px}}
 @media(max-width:540px){.reviewMeta{flex-wrap:wrap;font-size:.78rem}.reviewPicker select{font-size:.89rem}.reviewPrivacy{font-size:.8rem}.verifiedRow{flex-wrap:nowrap}.verifiedRow button{padding:0 12px}#verifiedReview #scoreForm{gap:8px}#verifiedReview .scale legend{font-size:.89rem}#verifiedReview .scale label span{padding:5px}}
+
+#weekKse[hidden],#weekChoice[hidden]{display:none}
+#weekKse .optionalWeek{display:flex;align-items:center;gap:8px;font-size:.89rem;color:#4e4861;cursor:pointer}
+#weekChoice{display:flex;gap:12px;align-items:center;margin:12px 0;flex-wrap:wrap}
+@media(min-width:500px) and (max-height:780px){dialog:has(#verifiedReview) .content{padding-block:10px}#verifiedReview .reviewMeta{margin-bottom:7px}#verifiedReview #scoreForm{margin:10px 0}#verifiedReview .reviewPrivacy{padding:8px 10px}#verifiedReview .reviewNote{margin-top:0}}
