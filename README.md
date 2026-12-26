@@ -11,6 +11,20 @@ PeerPick is an independent, English-language planning tool. It runs as a static 
 3. Open a course to check its suggested background against your syllabus. Compare up to three options or save a shortlist.
 4. **Peer reviews** accepts voluntary review files from classmates. An export contains interests, background topics, course history, votes and a random identifier. Share it only with people you trust.
 
+## Automatic matching after KSE Hub sign-in
+
+Choose **Login with KSE Hub**. My courses, Program and Elective round are preselected and can be unchecked. After approval, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
+
+Enrolled courses are evidence of subject exposure, without a claim that they were passed. Planned and pre-enrolled courses never count as preparation. Existing courses, plans, requests and waiting lists are excluded from new suggestions. Course titles and codes help identify related areas. The interest buttons change the ranking immediately. Scores are an ordering aid and do not estimate a student's grade or enrollment eligibility.
+
+- Chosen interests add up to 40 points, subject history up to 24, and suggested background up to 20.
+- Public averages adjust results by up to 16 points in either direction. The weights are 45% overall, 30% interest and 25% usefulness. Workload and difficulty stay visible for comparison. Missing averages have zero effect. Public averages require three contributions.
+- Optional private peer votes adjust results by up to 12 points based on overlap with the student's profile.
+
+Signing out removes the automatic context. Explicitly saved courses, comparisons, notes, interests and background retained by the student remain in this tab. This app cannot register anyone for classes.
+
+Run `node tests/matching.mjs` to verify ranking and sign-out with synthetic records.
+
 ## Data and limitations
 
 The public starter catalog uses the [2024](https://kse.ua/kse-media/wp-content/uploads/2024/07/Prikladna-matematika.pdf) and [2025](https://kse.ua/kse-media/wp-content/uploads/2025/03/Prikladna-matematika-1.pdf) KSE Applied Mathematics study plans. Titles are adapted for browsing. Short descriptions and suggested preparation are editorial. PP identifiers are specific to this project. Verify availability, requirements and credits in [KSE Hub](https://hub.kse.today/electives).

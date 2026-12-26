@@ -7,17 +7,15 @@ function evidence(course,p,peers){
  const met=course.req.filter(k=>Object.hasOwn(p.past,k));
  const missing=course.req.filter(k=>!met.includes(k));
  const prep=met.length?Math.round(100*met.reduce((a,k)=>a+gradeConf(p.past[k]),0)/course.req.length):0;
- const profiles=peers.filter(o=>Object.hasOwn(o.reviews,course.id)).map(o=>{
+ const profiles=peers.filter(o=>(Object.hasOwn(o.reviews,course.id)||Object.hasOwn(o.reviews,rateId(course)))).map(o=>{
    const a=[...p.topics,...Object.keys(p.past),...p.taken.filter(t=>t!==course.id)].map((k,i)=>i<p.topics.length?'i:'+k:k);
    const b=[...o.topics,...o.past,...o.taken.filter(t=>t!==course.id)].map((k,i)=>i<o.topics.length?'i:'+k:k);
    let same=a.filter(k=>b.includes(k)).length;
-   return {sim:same/(new Set([...a,...b]).size||1),yes:o.reviews[course.id]};
+   return {sim:same/(new Set([...a,...b]).size||1),yes:o.reviews[course.id]??o.reviews[rateId(course)]};
  }).filter(x=>x.sim>=.2);
  const n=profiles.length, yes=profiles.filter(e=>e.yes).length;
  const score=profiles.reduce((a,r)=>a+r.sim*(r.yes?1:-1),0)/(2+profiles.reduce((a,r)=>a+r.sim,0));
- const personalized=p.topics.length||Object.keys(p.past).length||p.taken.length;
- const rank=(hits.length?44+4*(hits.length-1):0)+prep*.38+score*32+Math.min(1,Math.log(1+course.n)/Math.log(151))*6;
- return {hits,met,missing,prep,n,yes,rank,personalized};
+ return {hits,met,missing,prep,n,yes,similarityVote:score};
 }
 function parseProfile(input,mode){
  let rows=JSON.parse(input);if(!Array.isArray(rows))rows=rows?.result??rows?.courses;
@@ -28,7 +26,7 @@ function parseProfile(input,mode){
  for(const item of rows){
    if(!item||typeof item!=='object'){unknown++;continue}
    const title=String(item.course_name||item.title||"").trim(), code=String(item.discipline_code||"");
-   if(item.state && /withdraw|drop|reject|cancel|wait|fail|planned/i.test(item.state)){unknown++;continue}
+   if(!prior(item)){unknown++;continue}
    let found=false;
    const match=courses.find(c=>c.id===code||c.title.toLowerCase()===title.toLowerCase());
    if(match){taken.add(match.id);found=true}

@@ -51,7 +51,7 @@ function parseCatalog(text){
  return [...keep.values()];
 }
 function restoreCourses(){
- for(const c of arr(state.items)){
+ for(const c of [...(picks?.items||[]),...arr(state.items)]){
   if(!codeOK(c.id)||Object.hasOwn(byId,c.id))continue;
   courses.push(c);byId[c.id]=c;synopsis.set(c.id,{req:c.req,note:c.note,source:c.source});
  }
@@ -67,9 +67,10 @@ function clearLocalExtras(){
 }
 function hubHeader(home){
  const el=$('#hubStatus');el.hidden=!home||!state.items?.length;
+ if(picks){el.hidden=true;return}
  if(!el.hidden)el.innerHTML='<div class="line"><span>'+state.items.length+' courses imported</span><button data-a="toggleList" class="text">'+(state.onlyMine?'Include public catalog':'Imported courses only')+'</button></div>';
 }
-function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Public reviews send only a course code, five scores and a random editing key, or your signed-in session. The server saves one pseudonymous entry per course until you remove it. It returns averages after three entries. No text is published. Guest editing keys remain in this browser across visits. Remove scores before clearing browser storage.</p><p>GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
+function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Public reviews send only a course code, five scores and a random editing key, or your signed-in session. The server saves one pseudonymous entry per course until you remove it. It returns averages after three entries. No text is published. Guest editing keys remain in this browser across visits. Remove scores before clearing browser storage.</p><p>Once you sign in, your shared Hub records are used automatically to rank electives. The matching runs in this tab. Signing out removes the automatic match context. Your chosen interests, courses you save and data you explicitly apply stay until cleared. GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
 async function hubClick(a,k,btn){
  if(a==='hub')openImport();
  if(a==='grades'){draft=structuredClone(p);profile('import')}
@@ -83,7 +84,7 @@ async function hubClick(a,k,btn){
    const pool=new Map(arr(state.items).map(v=>[v.id,v]));for(const x of items)pool.set(x.id,x);
    if(pool.size>1500)throw Error();
    for(const c of courses.splice(verifiedSize)){delete byId[c.id];synopsis.delete(c.id)}
-   state.items=[...pool.values()];state.onlyMine=true;restoreCourses();updateNotes();save();
+   state.items=[...pool.values()];state.onlyMine=true;if(picks)roundView=false;restoreCourses();updateNotes();save();
    go('discover');f.level='all';results();msg(items.length+' courses loaded in this tab');
   }catch{out.textContent='No valid catalog found. Check the file format and course codes.'}
  }
@@ -97,5 +98,15 @@ async function hubClick(a,k,btn){
 
 }
 subjects.other='Other subjects';icons.other=icons.book;
-restoreCourses();updateNotes();render();
-if(typeof window.location!=="undefined"){restoreLogin().then(()=>loadRatings());}
+restoreCourses();updateNotes();
+const returningToHub=typeof window.location!=='undefined'&&window.location.hash.startsWith('#hub=');
+if(returningToHub){
+ $('#hero').hidden=true;$('#finder').hidden=true;$('#matchPanel').hidden=false;
+ $('#matchPanel').innerHTML='<p role="status">Preparing your elective matches…</p>';
+}else render();
+if(typeof window.location!=="undefined"){
+ restoreLogin().then(()=>{
+  if(inHub())startPicks();else if(returningToHub)render();
+  return loadRatings();
+ }).catch(()=>{endPicks();render();msg('The course list could not be prepared. Check My KSE data.');});
+}

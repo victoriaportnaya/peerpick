@@ -12,8 +12,8 @@ const newKey=()=>enc64(crypto.getRandomValues(new Uint8Array(32)));
 let averages=new Map(),reviewStatus='loading',hubConnected=false,contact='',access=null;
 let lastLoad=0;
 const inHub=()=>!!access?.token&&access.expires>Date.now();
-const rateId=c=>!c.track?(courses.slice(0,54).find(x=>x.title.toLowerCase()===c.title.toLowerCase())?.id||c.id):c.id;
-const scoreOf=c=>averages.get(rateId(c));
+const rateId=c=>knownTitle.get(canonical(c.title))?.id||c.id;
+const scoreOf=c=>averages.get(rateId(c))||averages.get(c.id);
 const ownerKey=code=>'peerpick.edit.v1.'+code;
 function readEditingKey(id,create=false){
  try{
@@ -35,9 +35,9 @@ async function loadRatings(){
  try{
   const data=await requestAPI('/v1/ratings');
   if(seq!==lastLoad)return;
-  averages=new Map(data.ratings.filter(o=>metrics.every(([k])=>Number.isFinite(o[k])&&o[k]>=1&&o[k]<=5)).map(o=>[o.course,o]));
+  averages=new Map(data.ratings.filter(o=>o&&codeOK(o.course)&&metrics.every(([k])=>Number.isFinite(o[k])&&o[k]>=1&&o[k]<=5)).map(o=>[o.course,o]));
   reviewStatus='ready';hubConnected=data.enabled===true;contact=data.contact||'';
- }catch{if(seq===lastLoad)reviewStatus='offline'}
+ }catch{if(seq===lastLoad){reviewStatus='offline';averages=new Map()}}
  if(seq===lastLoad)render()
 }
 function rateLink(c){
@@ -120,15 +120,16 @@ async function sendRating(id,action,button){
 
 const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';
 function resetConnection(){
- access=null;
+ access=null;endPicks();
  try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName)}catch{}
 }
-function showConnection(){
- if(inHub())return importPreview();
+function showConnection(reconnect=false){
+ if(inHub()&&!reconnect)return importPreview();
+ const selected=new Set(['courses','program','electives',...(reconnect?arr(access?.data?.scopes):[])]);
  const fields=[['courses','My courses','Identify familiar subjects and courses already taken.'],['program','Program','Suggest the appropriate degree level.'],['study_plan','Study plan & minors','See program requirements.'],['electives','Elective round','Import current offerings, choices and waiting lists.'],['schedule','Timetable','Download your classes for one week and term dates.']];
  const consent='<p>PeerPick is an independent project by <a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?'For deletion or support, contact '+escapeText(contact)+'.':'')+'</p><p class="outcome">After sign-in, KSE Hub returns you to <b>victoriaportnaya.github.io</b>. The PeerPick server at <b>peerpick-kse.ikucha.chatgpt.site</b> exchanges the one-time code and processes the records you select.</p><details><summary>How PeerPick handles your data</summary><p>Hub shares basic profile data to verify student status. PeerPick discards names and emails. A course-specific identifier allows one editable rating per student. You can delete ratings in Peer reviews.</p><p>Sign-in and selected records stay in this tab for up to one hour. A single-use encrypted transfer expires after two minutes. Applied profile fields stay in this tab until cleared.</p></details>';
  const status=reviewStatus==='loading'?'Checking the server…':reviewStatus==='offline'?'Could not reach PeerPick. Try again later.':'Automatic import is waiting for the KSE app credentials. You can still use files, rate courses and export your data.';
- show('KSE Hub',hubConnected?consent+'<p class="fine"><b>Choose what to import before signing in.</b> All boxes are optional. These permissions exclude grades.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'"><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><label id="weekKse" hidden>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button>':'<button class="primary" data-a="exports">Export my data</button>'));
+ show('KSE Hub',hubConnected?consent+'<p class="fine"><b>Get matches automatically after sign-in.</b> Courses, program and electives are selected for recommendations. Uncheck any option to skip it. Grades are excluded.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'" '+(selected.has(key)?'checked':'')+'><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><label id="weekKse" '+(selected.has('schedule')?'':'hidden')+'>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button>':'<button class="primary" data-a="exports">Export my data</button>'));
  if(hubConnected)modal.querySelector('[data-permission="schedule"]').onchange=e=>$('#weekKse').hidden=!e.target.checked;
 }
 async function login(){
@@ -168,7 +169,7 @@ async function restoreLogin(){
    const reasons={failed:'Hub could not finish the import. Sign in again to retry.',declined:'Hub sign-in was declined.',ineligible:'A KSE student record is required.',busy:'Hub is busy. Please wait before trying again.',unavailable:'KSE login is not configured yet.'};
    show('KSE Hub','<p>'+escapeText(reasons[ticket]||'This sign-in expired or was interrupted.')+'</p>');return;
   }
-  access=await requestAPI('/v1/redeem',{ticket,verifier});sessionStorage.setItem(authRecord,JSON.stringify(access));expireAccess();importPreview()
+  access=await requestAPI('/v1/redeem',{ticket,verifier});sessionStorage.setItem(authRecord,JSON.stringify(access));expireAccess()
  }catch{msg('The import could not be completed. Retry in KSE Hub.')}
 }
 function importPreview(){
@@ -181,25 +182,15 @@ function importPreview(){
  chunk('My courses',d.history,cname)+chunk('Study plan',d.plan,cname)+chunk('Minors',d.minors,x=>x.title+' · '+x.codes.join(', '))+
  (r?'<h4>'+escapeText(r.session||'Electives')+' · '+(r.open?'Open':'Closed')+'</h4>'+chunk('Electives',r.courses,x=>cname(x)+' · '+(x.selection||'No selection')+(x.wait?' #'+x.wait:'')):'')+
  chunk('Academic calendar',d.terms,x=>[x.name,x.start,x.end].join(' · '))+chunk('Timetable',d.week,x=>[x.day,x.start+'–'+x.end,x.title].join(' · '))+
- '<button data-a="catalogHub" class="text">Browse course catalog</button><p>Apply recognized subjects and past courses, degree level and available electives to this tab. Review these in My profile. Signing out clears the Hub session. Applied profile edits stay until cleared.</p><button class="text" data-a="signOut">Sign out</button>',
- '<button class="secondary" data-a="exports">Export my data</button><button class="primary" data-a="applyKse">Apply to profile</button>')
+ '<button data-a="catalogHub" class="text">Browse course catalog</button><p>Your matches already use these records. Choose Keep background to retain recognized subjects and your degree level in this tab after signing out. You can edit them in My profile.</p><button class="text" data-a="reconnect">Change Hub access</button> · <button class="text" data-a="signOut">Sign out</button>',
+ '<button class="secondary" data-a="exports">Export my data</button><button class="primary" data-a="applyKse">Keep background</button>')
 }
 function useHubRecords(){
- if(!inHub())return showConnection();
- const d=access.data;
- if(d.program?.level)p.level=d.program.level;
- const selected=arr(d.electives?.courses).filter(x=>!['granted','place','enrolled'].includes(x.selection));
- if(selected.length){
-  try{
-   const items=parseCatalog(JSON.stringify(selected.map(x=>({...x,level:p.level}))));
-   const pool=new Map(arr(state.items).map(v=>[v.id,v]));for(const x of items)pool.set(x.id,x);
-   state.items=[...pool.values()];state.onlyMine=true;restoreCourses();updateNotes();
-  }catch{}
- }
- const parsed=parseProfile(JSON.stringify(arr(d.history)),false);
- p.past={...parsed.past,...p.past};p.taken=[...new Set([...p.taken,...parsed.taken])];
- state.planned=[...new Set([...arr(d.plan),...arr(d.electives?.courses).filter(x=>['granted','place','enrolled'].includes(x.selection))].map(x=>x.discipline_code).filter(codeOK))];
- save();go('discover');msg('Profile updated. Check your background in My profile.')
+ if(!inHub()||!picks)return showConnection();
+ if(access.data.program?.level)p.level=access.data.program.level;
+ p.past={...picks.past,...p.past};
+ p.taken=[...new Set([...p.taken,...picks.taken])];
+ save();order='smart';go('discover');msg('Your background is saved in this tab.');
 }
 function exportData(){
  const d={version:1,exportedAt:new Date().toISOString(),profile:{topics:p.topics,level:p.level,subjects:p.past,taken:p.taken,shortlist:p.saved,comparison:p.vs,retake:p.reviews},courseList:courses.filter(c=>!c.track||[...p.saved,...p.taken,...p.vs].includes(c.id)).map(c=>({discipline_code:c.id,title:c.title,ects:c.ects,level:c.level,tags:c.tags})),preparation:state.notes||{},myRatings:state.myRatings||{},privateNotes:state.reflections||{}};
@@ -275,7 +266,7 @@ async function loadHubCatalog(btn){
   if(!data.courses?.length){dest.textContent='No courses in this term.';return}
   const items=parseCatalog(JSON.stringify(data.courses.slice(0,1500)));
   const pool=new Map(arr(state.items).map(x=>[x.id,x]));for(const c of items)pool.set(c.id,c);
-  state.items=[...pool.values()];state.onlyMine=true;restoreCourses();updateNotes();save();go('discover');f.level='all';results();
+  state.items=[...pool.values()];state.onlyMine=true;if(picks)roundView=false;restoreCourses();updateNotes();save();go('discover');f.level='all';results();
   msg(items.length+' courses loaded'+(data.partial||data.courses.length>1500?' · Partial list':''));
  }catch{dest.textContent='Could not load these courses. Please try again.'}finally{btn.disabled=false}
 }
