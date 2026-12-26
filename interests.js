@@ -29,9 +29,72 @@ function courseThemes(c){
  const metadata=local||usableTopics(c.study)||documentTopics(c)||usableTopics(state.items?.find(x=>x.id?.toUpperCase()===code)?.study);
  const detailed=[...new Set([...(metadata?.topics||[]),...titleAreas])];
  const tags=[...new Set([...(c.tags||inferTags(code,title)),...detailed.map(k=>areas[k][1])])].filter(k=>k!=='other'&&Object.hasOwn(subjects,k));
- return {source:metadata?.source||'title',detailed,tags,main:new Set(titleAreas)};
+ return {source:metadata?.source||(c.semantic?.source==='syllabus'?'syllabus':'title'),detailed,tags,main:new Set(titleAreas)};
 }
 const inferenceOn=()=>inHub()&&access.infer===true;
+// Per-tab inference only. Decode signed byte vectors and normalize after quantization.
+function unitVector(v){
+ const length=Math.hypot(...v);
+ return length>0&&Number.isFinite(length)?v.map(x=>x/length):null;
+}
+function readVector(value){
+ if(typeof value!=='string'||!/^[A-Za-z0-9+/]{512}$/.test(value))return null;
+ try{
+  const bytes=atob(value);
+  return unitVector(Float32Array.from(bytes,c=>{const n=c.charCodeAt(0);return n<128?n:n-256}));
+ }catch{return null}
+}
+const cosine=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
+function center(vectors){
+ const sum=new Float32Array(384);
+ for(const {v,w} of vectors)for(let j=0;j<sum.length;j++)sum[j]+=w*v[j];
+ return unitVector(sum);
+}
+function materialVector(c,themes,muted){
+ const doc=c.semantic;
+ // A whole-document vector cannot reliably subtract a topic that was muted.
+ if(!doc||themes.source==='local'||[...themes.detailed,...themes.tags].some(k=>muted.has(k)))return null;
+ const weight={syllabus:1,reference:.72,description:.62,proposal:.52,topics:.42,title:.36};
+ if(!Object.hasOwn(weight,doc.source))return null;
+ let v;
+ if(doc.source==='topics'){
+  const anchors=arr(doc.anchors).slice(0,3).map(readVector);
+  if(!anchors.length||anchors.some(x=>!x))return null;
+  v=center(anchors.map(v=>({v,w:1})));
+ }else v=readVector(doc.v);
+ return v?{v,confidence:weight[doc.source],source:doc.source}:null;
+}
+function semanticMatch(profile,c,themes){
+ if(!profile.vectors.length)return null;
+ const target=materialVector(c,themes,profile.muted);
+ if(!target)return null;
+ const candidates=profile.vectors.filter(e=>e.f.code!==recordCode(c));
+ if(!candidates.length)return null;
+ const centroid=candidates.length===profile.vectors.length?profile.center:center(candidates);
+ let best=null;
+ for(const {f,v,w} of candidates){
+  const near=cosine(v,target.v);
+  const fit=centroid?.length?cosine(centroid,target.v):near;
+  // Require positive evidence from a particular favorite. Rank is not a probability.
+  if(near<=.16)continue;
+  const score=Math.min(1,Math.max(0,(.65*near+.35*fit-.16)/.49))*w*target.confidence;
+  if(score>.025&&score>(best?.score||0))best={score,f,origin:f.vector.source,target:target.source};
+ }
+ return best;
+}
+function evidenceLabel(source){
+ return ({syllabus:'syllabus text',reference:'reference topics',description:'description topics',proposal:'proposal topics',title:'title and subject hints',topics:'subject hints'})[source]||'topics';
+}
+function semanticCoverage(){
+ const all=arr(access?.data?.electives?.courses);
+ if(!all.length)return '';
+ const docs=all.filter(c=>c.semantic?.source==='syllabus').length;
+ const n=all.filter(c=>c.semantic).length;
+ if(!n)return '<p class="fine">No indexed courses in this import. Sign in again to refresh the course data.</p>';
+ const m=access.data.materials;
+ const source=m?.inline?'Hub also supplied inline syllabus text for '+Number(m.inline)+' course records.':m?.links?'Hub provided syllabus links without inline text.':'The import used the course index. Hub did not send syllabus text.';
+ return '<p class="fine"><b>'+docs+' of '+all.length+' courses in this round have indexed syllabus text.</b> Other courses use available topics or titles. '+source+' Indexed documents can differ by term.</p>';
+}
 function learnFavorites(){
  if(!picks)return;
  picks.learned=null;
@@ -46,14 +109,15 @@ function learnFavorites(){
   const keys=f.detailed.length?f.detailed:f.tags;
   const strength=weight*(f.source==='title' ? .84 : 1);
   for(const [idx,k] of keys.entries())mass.set(k,(mass.get(k)||0)+strength*(f.main.has(k)?1.15:1)/(1+idx*.055));
-  fav.push({...f,code:r.code,title:r.title,keys,active:keys.filter(k=>!muted.has(k)),weight:strength});
+  fav.push({...f,vector:materialVector(row,f,muted),code:r.code,title:r.title,keys,active:keys.filter(k=>!muted.has(k)),weight:strength});
  }
  const order=[...mass.keys()].sort((a,b)=>mass.get(b)-mass.get(a)||subjectTitle(a).localeCompare(subjectTitle(b)));
- picks.learned={fav,muted,order,active:order.filter(k=>!muted.has(k)),syllabi:fav.filter(f=>['reference','syllabus','local'].includes(f.source)).length,cache:new WeakMap()};
+ const vectors=fav.filter(f=>f.vector).map(f=>({f,v:f.vector.v,w:f.weight*f.vector.confidence}));
+ picks.learned={fav,vectors,center:center(vectors),muted,order,active:order.filter(k=>!muted.has(k)),syllabi:fav.filter(f=>['reference','syllabus','local'].includes(f.source)).length,cache:new WeakMap()};
 }
 function contentFit(c){
  const profile=picks?.learned;
- if(!inferenceOn()||!profile?.active.length)return null;
+ if(!inferenceOn()||!profile?.fav.length)return null;
  if(profile.cache.has(c))return profile.cache.get(c);
  const q=courseThemes(c),targets=q.detailed.filter(k=>!profile.muted.has(k)),matches=[];
  for(const f of profile.fav){
@@ -71,10 +135,27 @@ function contentFit(c){
   const best=matches[0],extra=matches.slice(1).reduce((a,m)=>a+m.evidence,0);
   result={...best,source:q.source,points:Math.round(320*Math.min(1,best.evidence+.3*(1-Math.exp(-extra))))/10};
  }
+ const semantic=semanticMatch(profile,c,q);
+ if(semantic){
+  // Bound the joint bonus so syllabus terms and embeddings never count twice at full weight.
+  const lexical=result?.points||0,neural=32*semantic.score;
+  const points=Math.round(10*Math.min(32,Math.max(lexical,neural)+.35*Math.min(lexical,neural)))/10;
+  result={...result,points,semantic,lexical};
+ }
  profile.cache.set(c,result);
  return result;
 }
 function contentReason(m,full){
+ if(m.semantic){
+  const e=m.semantic,title=escapeText(e.f.title);
+  const both=e.origin==='syllabus'&&e.target==='syllabus';
+  const short=(both?'Similar syllabus to ':'Similar content to ')+title;
+  if(!full&&(!m.lexical||32*e.score>=.5*m.lexical))return short;
+  if(full){
+   const reason='Similar to <b>'+title+'</b> · Compared '+evidenceLabel(e.origin)+' for your favorite with '+evidenceLabel(e.target)+' for this course.';
+   return reason+(m.lexical?' '+contentReason({...m,semantic:null},false)+'.':'');
+  }
+ }
  const title=escapeText(m.f.title);
  const label=m.exact.length?m.exact.slice(0,full?3:2).map(subjectTitle).join(', '):m.pair?subjectTitle(m.pair[1])+' connects to '+subjectTitle(m.pair[0]):subjectTitle(m.common);
  if(full)return label+' · Related to your favorite <b>'+title+'</b>. Based on '+sourceNames[m.f.source].toLowerCase()+' for your favorite and '+sourceNames[m.source].toLowerCase()+' for this course.';
@@ -84,15 +165,17 @@ function favoriteStrip(){
  const model=picks?.learned;
  if(!inferenceOn())return '<button class="text" data-a="learned">'+ic('magic',16)+'Find interests from favorites</button>';
  if(!model?.fav.length)return '<div class="autoHint">'+ic('magic',16)+'Rate a course 4 or 5 for interest to get recommendations from its topics. <button class="text" data-a="learned">Details</button></div>';
- const n=model.fav.length,s=model.syllabi;
- return '<section class="autoStrip"><div class="autoLine"><div><b>'+ic('magic',17)+'From your favorites</b><small>'+n+' favorite'+(n===1?'':'s')+' · '+s+' '+(s===1?'syllabus':'syllabi')+' · Works without peer reviews</small></div><button class="text" data-a="learned">Review interests</button></div>'+
- '<div class="autoTags">'+(model.active.slice(0,5).map(k=>'<span>'+subjectTitle(k)+'</span>').join('')||'No active topics')+(model.active.length>5?'<button class="text" data-a="learned">+'+(model.active.length-5)+' more</button>':'')+'</div></section>';
+ const n=model.fav.length,s=model.vectors.filter(e=>e.f.vector.source==='syllabus').length;
+ const covered=picks.items.filter(c=>c.semantic?.source==='syllabus').length;
+ const detail=s&&covered?s+' with syllabus text · '+covered+' electives with syllabus text':'Works without peer reviews';
+ return '<section class="autoStrip"><div class="autoLine"><div><b>'+ic('magic',17)+'From your favorites</b><small>'+n+' favorite'+(n===1?'':'s')+' · '+detail+'</small></div><button class="text" data-a="learned">Review interests</button></div>'+
+ '<div class="autoTags">'+(model.active.slice(0,5).map(k=>'<span>'+subjectTitle(k)+'</span>').join('')||(model.vectors.length?'Using course content':'No active topics'))+(model.active.length>5?'<button class="text" data-a="learned">+'+(model.active.length-5)+' more</button>':'')+'</div></section>';
 }
 function showLearned(){
  if(!inHub())return showConnection();
  const m=picks?.learned;
- const summary='<p>Courses you rate 4 or 5 for interest guide your matches. A 5 has more weight. PeerPick looks for shared topics first, then related fields. You can ignore any topic.</p>';
- const list=m?.fav.map(f=>'<div class="sourceCourse"><strong>'+escapeText(f.title)+'</strong><small>'+sourceNames[f.source]+'</small><p>'+f.keys.map(subjectTitle).join(' · ')+'</p><button class="text" data-a="addStudy" data-k="'+f.code+'">'+(f.source==='local'?'Change syllabus':'Add syllabus text')+'</button></div>').join('');
+ const summary='<p>Courses you rate 4 or 5 for interest guide your matches. A 5 has more weight. PeerPick compares the meaning of each syllabus with your favorites and their combined profile, even when there are no public reviews. A course with a muted topic is left out of the vector comparison. Its other topics can still match.</p>'+semanticCoverage();
+ const list=m?.fav.map(f=>'<div class="sourceCourse"><strong>'+escapeText(f.title)+'</strong><small>'+sourceNames[f.source]+(f.vector?' · Semantic match using '+evidenceLabel(f.vector.source):' · Topic matching')+'</small><p>'+f.keys.map(subjectTitle).join(' · ')+'</p><button class="text" data-a="addStudy" data-k="'+f.code+'">'+(f.source==='local'?'Change syllabus':'Add syllabus text')+'</button></div>').join('');
  const filters=m?.order.map(k=>'<button data-a="muteArea" data-k="'+k+'" class="pill '+(m.muted.has(k)?'':'active')+'" aria-pressed="'+!m.muted.has(k)+'">'+ic(m.muted.has(k)?'plus':'check',14)+subjectTitle(k)+'</button>').join('');
  show('Interests from favorites','<div class="learnPanel">'+summary+
  '<p class="fine">This comparison runs in this tab. Inferred interests stay out of your shared profile. Reference syllabi can differ by term. Where no material matches, PeerPick uses the title and code.</p>'+
@@ -107,7 +190,7 @@ function saveInference(){
 function electiveSource(c){
  if(!inferenceOn()||!picks?.ids.has(c.id))return '';
  const q=courseThemes(c);
- return '<div class="electiveTopics"><b>Matching topics</b><small>'+sourceNames[q.source]+'</small><div class="autoTags">'+q.detailed.map(k=>'<span>'+subjectTitle(k)+'</span>').join('')+'</div><button class="text" data-a="addStudy" data-k="'+c.id+'">'+(q.source==='local'?'Change syllabus text':'Add syllabus text')+'</button></div>';
+ return '<div class="electiveTopics"><b>Matching topics</b><small>'+sourceNames[q.source]+(c.semantic&&q.source!=='local'?' · Indexed from '+evidenceLabel(c.semantic.source):'')+'</small><div class="autoTags">'+q.detailed.map(k=>'<span>'+subjectTitle(k)+'</span>').join('')+'</div><button class="text" data-a="addStudy" data-k="'+c.id+'">'+(q.source==='local'?'Change syllabus text':'Add syllabus text')+'</button></div>';
 }
 function editStudy(code){
  const favorite=picks?.learned?.fav.find(f=>f.code===code);

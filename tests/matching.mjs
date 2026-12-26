@@ -9,7 +9,7 @@ for(const m of read('index.html').matchAll(/id="([^"]+)"/g)){
 }
 const doc={querySelector:s=>elements.get(s),addEventListener:(k,fn)=>events[k]=fn};
 const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
-const ctx=vm.createContext({assert,console,crypto,document:doc,sessionStorage:storage,window:{scrollTo(){}},setTimeout(){},clearTimeout(){},structuredClone});
+const ctx=vm.createContext({assert,console,crypto,atob,btoa,document:doc,sessionStorage:storage,window:{scrollTo(){}},setTimeout(){},clearTimeout(){},structuredClone});
 for(const [,name] of read('index.html').matchAll(/<script src="\.\/([\w.-]+)(?:\?v=\d+)?"/g)){
  vm.runInContext(read(name),ctx,{filename:name});
 }
@@ -221,5 +221,36 @@ test(`
  assert.deepEqual(detectAreas('https://example.invalid/machine-learning',true),[]);
  resetConnection();assert(!picks);assert.equal(contentFit(byId['PP-001']),null);
  console.log('PASS favorites and syllabus overlap without peer ratings, local overrides, weaker ratings, exclusions, language support and sign-out.');
+}
+`);
+
+test(`
+{
+ p=blank();peers=[];averages.clear();reviewStatus='offline';
+ const axes=(x,y,source='syllabus')=>({source,v:btoa(String.fromCharCode(x&255,y&255)+'\\x00'.repeat(382))});
+ const h=row('BASE10','Seminar A','enrolled',{year:2025,term:2,semantic:axes(100,-100),study:{source:'syllabus',topics:['logic']}});
+ const options=[row('OP100','Seminar B',undefined,{semantic:axes(-100,100)}),row('OP101','Seminar C',undefined,{semantic:axes(97,-75)}),row('OP102','Seminar D',undefined,{semantic:axes(97,-75,'title')}),row('OP103','Seminar E',undefined,{semantic:{source:'syllabus',v:'bad'}})];
+ const grant={course:'BASE10',year:2025,term:2,proof:'test',mine:{interest:5,difficulty:3,workload:3,usefulness:3}};
+ access={infer:true,token:'demo',expires:Date.now()+30000,reviewable:[grant],data:{history:[h],electives:{session:'Example',open:true,courses:options}}};
+ startPicks();
+ assert.equal(first(),'OP101');assert.equal(ev(byId.OP101).community,0);
+ const best=ev(byId.OP101).content;
+ assert(!best.lexical&&best.semantic);assert(best.points>ev(byId.OP102).content.points&&best.points<=32);
+ assert(!ev(byId.OP100).content);assert(!ev(byId.OP103).content);
+ assert(cards().includes('Similar syllabus to Seminar A'));
+ assert(!JSON.stringify(exportData()).includes(h.semantic.v));
+ assert(!JSON.stringify(exportData()).includes('semantic'));
+ assert(!readVector(axes(0,0).v));assert(!readVector('A'.repeat(510)+'!!'));
+ assert.equal(picks.learned.vectors.length,1);showLearned();assert(modal.innerHTML.includes('indexed syllabus text'));modal.close();
+ grant.mine.interest=4;learnFavorites();assert(ev(byId.OP101).content.points<best.points);
+ grant.mine.interest=3;learnFavorites();assert(!ev(byId.OP101).content);
+ grant.mine.interest=5;access.mutedAreas=['logic'];learnFavorites();assert(!ev(byId.OP101).content);
+ access.mutedAreas=[];access.localSyllabi={BASE10:{source:'local',topics:['logic']}};learnFavorites();assert(!ev(byId.OP101).content);
+ delete access.localSyllabi;access.infer=false;learnFavorites();assert(!ev(byId.OP101).content);
+ access.infer=true;h.semantic={source:'topics',anchors:[axes(20,-20).v]};learnFavorites();assert(ev(byId.OP101).content.points<best.points);
+ h.semantic=axes(-100,100);learnFavorites();assert(ev(byId.OP100).content);assert(!ev(byId.OP101).content);
+ p.saved=['OP101'];retainSelections();assert(!state.items.find(c=>c.id==='OP101').semantic);
+ grant.mine=null;learnFavorites();assert(!ev(byId.OP100).content);resetConnection();
+ console.log('PASS semantic similarity without shared terms, sparse ratings, malformed vectors, new preferences, mutes, privacy and opt-out.');
 }
 `);

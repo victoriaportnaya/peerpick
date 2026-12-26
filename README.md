@@ -22,9 +22,13 @@ Enrolled courses are evidence of subject exposure, without a claim that they wer
 
 ### Interests from favorite courses
 
-Enable **Learn from favorite courses** on sign-in. PeerPick looks for verified courses you rated 4 or 5 for interest. A 5 has more weight. This feature works with zero public ratings. It adds up to 32 points for shared topics, with smaller contributions from related fields. Your explicit interests remain separate. Public averages and similarity matching never receive the inferred topics.
+**Learn from favorite courses** is enabled by default on sign-in. PeerPick uses verified past courses rated 4 or 5 for interest. A 5 carries more weight. This adds up to 32 points for related content even when public ratings are unavailable. Selected interests and the anonymous peer component remain separate.
 
-**Review interests** shows the source for each favorite. The app first uses syllabus topics you added in this tab. For KSE imports, the server looks for available syllabus text, an exact title match in an editorial subject index, or a course description. The index represents a selection of reference syllabi, which may differ from the current term. A proposal is labeled separately. For courses without a matching source the app uses the title and discipline code. No live Google Drive access is required. JSON imports also accept English or Ukrainian text in `syllabus_text`, `syllabus` or `description`. The app keeps recognized labels, discarding the document text.
+**Review interests** shows the evidence for your favorites and how many courses in your round have indexed syllabi. The current index was produced offline with multilingual MiniLM from 199 linked Hub materials and three earlier syllabi. It uses 384-dimensional embeddings of the course overview, sections sampled across the document and the title. Documents vary by term. New or changed materials need a new index build. The live app does not read your Google Drive.
+
+The signed-in tab compares an elective with each favorite and a weighted average of your favorites. Cosine similarity to the best matching favorite contributes 65% of the comparison and the combined profile contributes 35%. Weak matches are filtered. The semantic and topic components share one 32-point limit. Labels, descriptions, reference topics and title-based comparisons get lower semantic weight. These scores help order courses. They do not predict grades.
+
+The protected API returns vectors for your imported courses. Your inferred profile stays in this tab. Vectors are omitted from exports and saved course copies. Pasting text overrides vector matching for that course. Muting a topic also removes affected courses from vector comparisons. Other active topics can still match.
 
 Hide individual topics or turn the feature off from **Review interests**. Lowering an interest rating below 4 or removing it drops the course from your inferred profile. Automatic interests are recalculated in the current tab after login and rating changes. Syllabus additions to favorites expire with the sign-in.
 
