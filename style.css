@@ -73,3 +73,21 @@ dialog{padding:0;width:min(580px,95vw);max-width:none;border:0;border-radius:22p
 #weekKse .optionalWeek{display:flex;align-items:center;gap:8px;font-size:.89rem;color:#4e4861;cursor:pointer}
 #weekChoice{display:flex;gap:12px;align-items:center;margin:12px 0;flex-wrap:wrap}
 @media(min-width:500px) and (max-height:780px){dialog:has(#verifiedReview) .content{padding-block:10px}#verifiedReview .reviewMeta{margin-bottom:7px}#verifiedReview #scoreForm{margin:10px 0}#verifiedReview .reviewPrivacy{padding:8px 10px}#verifiedReview .reviewNote{margin-top:0}}
+
+/* Review matching */
+.tastePanel{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin-bottom:16px;border-color:#dfdbf6;background:linear-gradient(105deg,#faf9ff,white)}
+.tastePanel h2{margin:0 0 8px}.tastePanel p{margin:5px 0;font-size:1rem;line-height:1.45}.tastePanel p.fine{font-size:.9rem}
+.tasteOption,.tasteConsent{display:flex;align-items:flex-start;gap:10px;line-height:1.42;cursor:pointer}
+.tasteOption{border-top:1px solid var(--line);padding:15px 0 0;margin-top:14px}
+.tasteOption small,.content .tasteOption small{display:block;font-size:.89rem;line-height:1.45;color:#625d78;margin:4px 0}
+.tasteOption input,.tasteConsent input{height:17px;width:17px;accent-color:var(--accent,#6542ce);flex-shrink:0;margin:2px 0 0;cursor:pointer}
+.tasteOption:has(input:disabled){cursor:default;color:#625d78}.tasteOption input:disabled{cursor:default}
+.tasteInfo .badges{margin-bottom:14px}.tasteInfo details{font-size:.94rem}.tasteInfo .line{padding-block:8px}
+.tasteInfo #tasteError:empty{display:none}
+.tasteConsent,.content .tasteConsent{font-size:.875rem;color:#534e66;padding:6px 0;margin:4px 0 0;line-height:1.4}
+p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
+@media(max-width:520px){.tastePanel .secondary{width:100%}.tasteInfo .line{overflow-wrap:anywhere}.tasteOption small,.content .tasteOption small{font-size:.88rem}}
+
+.tasteOverview{border-top:1px solid var(--line);padding-top:12px;margin:12px 0 0;color:#5a5471;font-size:.9rem}
+.tasteOverview .badges{margin:0 0 8px}.content .tasteInfo .outcome{margin-top:0}.tasteInfo>p{line-height:1.45}
+@media(max-height:800px){dialog:has(.tasteInfo) .content{padding-block:14px}.tasteInfo .tasteOption{margin-top:10px;padding-top:10px}.tasteInfo>p{margin-bottom:10px}}

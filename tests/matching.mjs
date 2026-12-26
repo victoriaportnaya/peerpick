@@ -86,6 +86,7 @@ await test(`
  let saved;
  requestAPI=async(path,body,signed)=>{
   if(path==='/v1/redeem')return fresh;
+  if(path==='/v1/personal')return {matches:[],minimum:3,sharing:false};
   if(path==='/v1/ratings')return {verifiedOnly:true,minimum:3,enabled:true,ratings:[]};
   assert.equal(path,'/v1/review');assert(signed);
   saved=body;return {mine:body.scores||null};
@@ -145,5 +146,39 @@ await test(`
  $('#includeWeek').checked=true;await login();assert.equal(requested[1].week,'2025-02-01');
  permissions=['courses'];await login();assert.equal(requested[2].week,'');
  console.log('PASS calendar-only access, voluntary week import and timetable opt-out.');
+})();
+`);
+
+await test(`
+(async()=>{
+ p=blank();p.topics=['data'];peers=[];
+ access={token:'example-only',expires:Date.now()+60000,useTopics:true,
+   data:{history:[],electives:{session:'Synthetic',open:true,courses:[row('DS300','Data A'),row('DS301','Data B')]}},reviewable:[]};
+ const publicly={overall:3,interest:3,usefulness:3,difficulty:3,workload:3};
+ averages=new Map([['DS300',publicly],['DS301',publicly]]);
+ startPicks();assert.equal(first(),'DS300');
+ const favorite={course:'DS301',reason:'both',interest:4.8,usefulness:4.2,difficulty:3,workload:3};
+ const mock={minimum:3,sharing:false,matches:[favorite]};
+ let last;
+ requestAPI=async(path,b,signed)=>{last={path,b,signed};return mock};
+ assert(await loadSimilar());
+ assert.deepEqual(last,{path:'/v1/personal',b:{action:'match',topics:['data']},signed:true});
+ assert.equal(first(),'DS301');assert(cards().includes('Similar interests and shared favorites'));
+ assert.equal(scoreOf(byId.DS301),publicly);assert.equal(ev(byId.DS301).rating.overall,3);
+ assert(!JSON.stringify(exportData()).includes('4.8'));
+ detail('DS301');assert(modal.innerHTML.includes('public average'));modal.close();
+ tasteSettings();assert(modal.innerHTML.includes('1 course uses reviews'));modal.close();
+ await loadSimilar('match',false);assert.deepEqual(last.b.topics,[]);
+ requestAPI=async()=>({...mock,minimum:2});
+ assert(!await loadSimilar());assert.equal(first(),'DS300');
+ requestAPI=async()=>({...mock,matches:[{...favorite,reason:'bad'}]});
+ await loadSimilar();assert.equal(similar.size,0);
+ let resolveFirst;requestAPI=()=>new Promise(resolve=>resolveFirst=resolve);
+ const stale=loadSimilar();requestAPI=async()=>({...mock,matches:[]});
+ await loadSimilar();resolveFirst(mock);await stale;assert.equal(similar.size,0);
+ requestAPI=async()=>mock;await loadSimilar();assert.equal(first(),'DS301');
+ resetConnection();assert.equal(similar.size,0);assert.equal(sharing,false);
+ assert(!await loadSimilar());assert(!matchingPanel());
+ console.log('PASS personalized order, public score separation, opt-out, invalid data, stale results and sign-out.');
 })();
 `);

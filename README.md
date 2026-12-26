@@ -20,6 +20,14 @@ Enrolled courses are evidence of subject exposure, without a claim that they wer
 - Chosen interests add up to 40 points, subject history up to 24, and suggested background up to 20.
 - Public averages adjust results by up to 16 points in either direction. Interest and usefulness each account for 40% of the adjustment. Difficulty and workload each account for 10% based on how closely they match the student’s preferred levels. The default is balanced. Choosing **Any** neutralizes a dimension. Missing averages have zero effect.
 
+### Similar students
+
+After Hub sign-in, **Similar students** uses verified reviews to personalize **Recommended for you**. A favorite means 4 or 5 for interest. With topic matching enabled, selected interests also go to the server for comparison. If you have opted in to help others, PeerPick can bring back shared interests at sign-in when this tab has none. Only topics are restored. Academic grades, manual histories and private notes stay out of this comparison.
+
+A reviewer receives extra weight for overlapping interests and even more for favorite courses in common. The strongest agreement combines both. The target course itself cannot be a shared favorite. Your own ratings do not reinforce your recommendations. Only courses with at least three distinct matching contributors get an adjustment. Weak matches are blended toward the public mean. Similar reviewers can account for up to 80% of the rating component. That component still uses all four dimensions and stays within ±16 points. The public average, sort by rating and comparisons stay independent of personalization.
+
+Use **Peer reviews → Matching settings** to opt into helping others or turn it off. Opting in adds course-specific, keyed comparison tags to verified reviews, including earlier ones. Changing or removing a favorite updates those tags. Turning sharing off removes the tags while keeping your reviews. No names, lists of reviewers or individual ratings are returned to peers.
+
 Signing out removes the automatic context. Explicitly saved courses, comparisons, notes, interests and background retained by the student remain in this tab. This app cannot register anyone for classes.
 
 Run `node tests/matching.mjs` to verify ranking and sign-out with synthetic records.

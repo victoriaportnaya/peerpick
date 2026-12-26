@@ -60,7 +60,7 @@ function reviewDialog(code,sequence=false){
  '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+'Enrollment verified · Term ended</span><span>'+done+' of '+list.length+' rated</span></div>'+
  picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+' · Term '+c.term+'</p>'+
  '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>Only averages from 3+ students are shared. Your name stays private.</span></div>'+
- '<details class="reviewNote"><summary>Private note · this tab only</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">Save note only</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
+ '<div id="tasteContribution">'+contributionChoice()+'</div><details class="reviewNote"><summary>Private note · this tab only</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">Save note only</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
 }
 function rememberNote(code){
  const value=$('#reflection')?.value.trim();
@@ -83,9 +83,12 @@ async function sendRating(code,action,button){
  const original=$('#rateMessage'),series=$('#verifiedReview')?.dataset.series==='yes'&&!entry.mine;
  button.disabled=true;
  try{
-  const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,scores:action==='save'?scores:undefined},true);
+  const optTopics=action==='save'&&$('#helpPeers')?.checked?(owner.useTopics?chosenTopics():[]):undefined;
+  const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,scores:action==='save'?scores:undefined,optTopics},true);
   if(owner!==access||!inHub())return;
   entry.mine=out.mine;
+  if(typeof out.sharing==='boolean')sharing=out.sharing;
+  similar.clear();
   try{sessionStorage.setItem(authRecord,JSON.stringify(access))}catch{}
   const same=modal.open&&original===$('#rateMessage');
   if(same&&action==='save')rememberNote(code);
@@ -94,7 +97,7 @@ async function sendRating(code,action,button){
    if(action==='save'&&series)offerReviews();
    else{modal.close();msg(action==='save'?'Rating saved.':'Rating removed.')}
   }
-  await loadRatings();
+  await Promise.all([loadRatings(),loadSimilar()]);
  }catch{if(original===$('#rateMessage'))ratingMessage('Could not confirm your rating. Retry or sign in again to verify eligibility.')}
  finally{button.disabled=false}
 }
