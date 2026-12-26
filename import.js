@@ -22,7 +22,7 @@ function requirements(c){
 }
 function openImport(){
  show('Course catalog &amp; KSE Hub',
- '<p>Use the public study plans or add your own course list. Files are processed in this tab.</p><h4>Import a catalog</h4><p>Choose your downloaded PeerPick HTML snapshot or a JSON list of courses. For grades, choose Import grades below.</p><input type="file" accept=".html,.json" id="catalogFile" aria-label="Catalog file"><p><button class="primary" data-a="loadFile">Load catalog</button></p><div role="status" id="catalogStatus"></div><details><summary>JSON format</summary><p>Use a list of objects or a Hub response with a courses or result list. Include discipline_code and title. Fields ects, level, tags, n, format and grade_type are optional.</p><code>[{"discipline_code":"DEMO1","title":"Example","ects":4,"level":"BA","tags":["math"]}]</code></details><h4>University services</h4><p>Confirm choices in <a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">KSE Hub</a>. This public version cannot sign in for you. The <a href="https://peerpick-kse.ikucha.chatgpt.site" target="_blank" rel="noopener noreferrer">private PeerPick site</a> requires separate owner access. Nothing from this tab is sent there.</p>',
+ '<p>Use the public study plans or add your own course list. Files are processed in this tab.</p><h4>Import a catalog</h4><p>Choose your downloaded PeerPick HTML snapshot or a JSON list of courses. For grades, choose Import grades below.</p><input type="file" accept=".html,.json" id="catalogFile" aria-label="Catalog file"><p><button class="primary" data-a="loadFile">Load catalog</button></p><div role="status" id="catalogStatus"></div><details><summary>JSON format</summary><p>Use a list of objects or a Hub response with a courses or result list. Include discipline_code and title. Fields ects, level, tags, n, format and grade_type are optional.</p><code>[{"discipline_code":"DEMO1","title":"Example","ects":4,"level":"BA","tags":["math"]}]</code></details><h4>University services</h4><button class="text" data-a="connectKse">KSE Hub connection</button><p>Confirm registration and availability through the university portal.</p>',
  '<button class="text" data-a="privacy">Privacy</button><button class="secondary" data-a="grades">Import grades</button><button class="primary" data-a="close">Done</button>')
 }
 function parseCatalog(text){
@@ -35,7 +35,7 @@ function parseCatalog(text){
    return {discipline_code,ects,n,level,title:words.join(' '),tags:tags.split('+'),format:formats[type[1]],grade_type:type[0]==='p'?'Pass/fail':'Exam'};
   })
  }else{
-  rows=JSON.parse(text);if(!Array.isArray(rows))rows=rows?.result??rows?.courses;
+  rows=JSON.parse(text);if(!Array.isArray(rows))rows=rows?.result??rows?.courses??rows?.courseList;
  }
  if(!Array.isArray(rows)||rows.length>1500||!rows.length)throw Error('No course list');
  const keep=new Map();
@@ -69,7 +69,7 @@ function hubHeader(home){
  const el=$('#hubStatus');el.hidden=!home||!state.items?.length;
  if(!el.hidden)el.innerHTML='<div class="line"><span>'+state.items.length+' courses imported</span><button data-a="toggleList" class="text">'+(state.onlyMine?'Include public catalog':'Imported courses only')+'</button></div>';
 }
-function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
+function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Public reviews send only a course code, five scores and a random editing key, or your signed-in session. The server saves one pseudonymous entry per course until you remove it. It returns averages after three entries. No text is published. Guest editing keys remain in this browser across visits. Remove scores before clearing browser storage.</p><p>GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
 async function hubClick(a,k,btn){
  if(a==='hub')openImport();
  if(a==='grades'){draft=structuredClone(p);profile('import')}
@@ -98,3 +98,4 @@ async function hubClick(a,k,btn){
 }
 subjects.other='Other subjects';icons.other=icons.book;
 restoreCourses();updateNotes();render();
+if(typeof window.location!=="undefined"){restoreLogin().then(()=>loadRatings());}

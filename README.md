@@ -15,7 +15,7 @@ PeerPick is an independent, English-language planning tool. It runs as a static 
 
 The public starter catalog uses the [2024](https://kse.ua/kse-media/wp-content/uploads/2024/07/Prikladna-matematika.pdf) and [2025](https://kse.ua/kse-media/wp-content/uploads/2025/03/Prikladna-matematika-1.pdf) KSE Applied Mathematics study plans. Titles are adapted for browsing. Short descriptions and suggested preparation are editorial. PP identifiers are specific to this project. Verify availability, requirements and credits in [KSE Hub](https://hub.kse.today/electives).
 
-The app keeps profile and course data in browser session storage. Use **My profile → Clear my data** before leaving a shared machine. The public version has no access to private Hub credentials, student records or server-side votes. Authentication and live API access are separate from GitHub Pages.
+The app keeps profile and course data in browser session storage. Use **My profile → Clear my data** before leaving a shared machine. The browser never receives Hub credentials. Authentication and academic imports require a separately configured server and student consent.
 
 ## Example course file
 
@@ -24,3 +24,11 @@ The app keeps profile and course data in browser session storage. Use **My profi
 ```
 
 Deploy the root of the main branch to GitHub Pages. Only static, public files belong here.
+
+## Feedback and downloads
+
+**Rate course** records overall quality, interest, difficulty, workload and usefulness on five-point scales. Only aggregates from at least three rating keys per course are displayed. Guest keys are random and kept in the local browser, so resetting storage can lose editing access and guest ratings do not prove enrollment. Private notes stay in the browser tab. Use **Peer reviews → Manage** to update or remove ratings.
+
+**Export my data** creates a JSON or CSV file on the device. Files may include private notes and academic records. Exports omit session credentials, editing keys and files received from other students.
+
+The server at `peerpick-kse.ikucha.chatgpt.site` provides the ratings API and the optional OAuth flow. The site shows the KSE sign-in option only after server configuration. Never commit application credentials.
