@@ -1,0 +1,214 @@
+const $=s=>document.querySelector(s);
+const icons={
+ down:'<path d="m6 9 6 6 6-6"/>',cross:'<path d="M6 6l12 12M6 18 18 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+ search:'<circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/>',
+ bookmark:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/>',
+ person:'<circle cx="12" cy="8" r="3.8"/><path d="M5 20c0-7.5 14-7.5 14 0"/>',
+ peers:'<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-7.5 13-7.5 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5q4 1 3.5 5.5"/>',
+ discover:'<circle cx="12" cy="12" r="9.4"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/>',
+ tune:'<path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+ magic:'<path d="M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/>',
+ compare:'<rect x="3" y="4" width="7" height="16" rx="1.4"/><rect x="14" y="4" width="7" height="16" rx="1.4"/>',
+ check:'<path d="m4 12 5 5L20 6"/>',sort:'<path d="M3 6h18M3 12h13M3 18h7"/>',
+ book:'<path d="M2 4q6-1 10 2 4-3 10-2v15q-6-1-10 2-4-3-10-2ZM12 6v15"/>',
+ file:'<path d="M5 3h10l4 4v14H5zM9 12h6M9 16h5M14 3v5h5"/>',
+ monitor:'<rect x="2" y="3.5" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+ ai:'<rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 3v4M10 3h2M1 12v4m22-4v4M8 12v2m8-2v2m-6 3h4"/>',
+ math:'<path d="M7 19 12 6m1 13 4-4M6 18l10-2M7 18l-3-8 7-4m2 0 6 7"/><g fill="var(--tile)"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="19" cy="14" r="2.5"/><circle cx="4" cy="10" r="1.8"/></g>',
+ psy:'<path d="M12 5C11 1 5 2 6 7 1 7 1 14 4 15c-1 5 5 9 8 4 3 5 9 1 8-4 3-1 3-8-2-8 1-5-5-6-6-2Zm0 0v14M6 7q0 3 2 3m10-3q0 3-2 3M4 15q4-1 5 2m11-2q-4-1-5 2"/>',
+ data:'<rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
+ econ:'<circle cx="12" cy="12" r="9.5"/><path d="M15 8.2C9 6 7 11 12 12s3 6-3 4m3-10v1m0 10v1"/>',
+ code:'<path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/>',
+ business:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V4h8v3M2 12q10 4 20 0m-10 1v3"/>',
+ science:'<path d="M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/>',
+ law:'<path d="M12 3v17M5 6h14M8 21h8M5 6 1.5 15h7L5 6ZM19 6l-3.5 9h7L19 6Z"/>',policy:'<path d="m2 9 10-6 10 6H2Zm0 12h20M6 12v6m6-6v6m6-6v6"/>',
+ info:'<circle cx="12" cy="12" r="9.4"/><path d="M12 11v5M12 7v.5"/>',
+ star:'<path d="m12 2 3 6 7 1-5 5 1.2 7-6.2-3.5L5.8 21 7 14 2 9l7-1Z"/>'
+};
+icons.sec=icons.lock;icons.arts=icons.book;
+function ic(k,size=18,filled=false){return '<svg aria-hidden="true" fill="'+(filled?'currentColor':'none')+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+icons[k]+'</svg>'}
+const escapeText=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const levels={BA:"Bachelor’s",MA:"Master’s",PhD:"PhD",all:"All levels"};
+const dataKey='peerpick.pages.tab.v1';
+let state={p:blank(),peers:[],uid:crypto.randomUUID?.()||Math.random().toString(36).slice(2)},memoryOnly=false;
+try{let s=JSON.parse(sessionStorage.getItem(dataKey));if(s?.p?.topics&&s?.uid&&Array.isArray(s.peers))state=s}catch{}
+let p=state.p,peers=state.peers,section='discover',draft,mode='topics',size=12,order='smart',timer,editTarget,active;
+const emptyFilters=()=>({topic:'',credits:'',format:'',grade:'',reviewed:false,fit:false,level:p.level});
+let f=emptyFilters();if(state.onlyMine)f.level='all';
+const modal=$('#dialog');
+function save(){state.p=p;state.peers=peers;try{sessionStorage.setItem(dataKey,JSON.stringify(state));}catch{memoryOnly=true;msg("Storage is unavailable. Changes last for this session.")}}
+function msg(t){$('#toast').textContent=t;$('#toast').classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('visible'),3000)}
+const option=(dict,value)=>Object.entries(dict).map(([k,v])=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+v+'</option>').join('');
+function select(key,name,options,value,icon){return '<label class="select '+(value&&key!=='order'&&key!=='level'?'active':'')+'">'+(icon?ic(icon):'')+'<select aria-label="'+name+'" id="'+key+'">'+option(options,value)+'</select>'+ic('down',16)+'</label>'}
+function toggle(a,k){if(a.includes(k))a.splice(a.indexOf(k),1);else a.push(k)}
+const personalized=()=>p.topics.length||Object.keys(p.past).length||p.taken.length;
+function mask(c){return c.tags[0]}
+const tile=c=>'<span class="tile '+mask(c)+'">'+ic(mask(c),26)+'</span>';
+function book(c){const on=p.saved.includes(c.id);return '<button aria-pressed="'+on+'" class="book '+(on?'on':'')+'" aria-label="'+(on?'Unsave ':'Save ')+c.title+'" data-a="save" data-k="'+c.id+'">'+ic('bookmark',21,on)+'</button>'}
+const ev=c=>evidence(c,p,peers);
+function badge(c){
+ const e=ev(c);
+ if(e.n)return ic('peers',16)+e.yes+' of '+e.n+' similar peers would retake';
+ if(e.met.length)return ic('check',17)+e.met.length+' of '+c.req.length+' topics covered';
+ if(e.hits.length)return ic('magic',16)+'Matches your interests';
+ return '';
+}
+function facts(c){
+ const items=c.track?[['book',c.ects?c.ects+' ECTS':'Credits TBC'],['person',c.year?'Year '+c.year:'Elective'],['file',c.req.length?c.req.length+' prep topic'+(c.req.length===1?'':'s'):'Check syllabus']]:[['book',c.ects?c.ects+' ECTS':'Credits TBC'],['monitor',c.format],['file',c.grade]];
+ return '<div class="facts">'+items.map(([icon,s])=>'<span>'+ic(icon,16)+s+'</span>').join('')+'</div>'
+}
+function card(c){
+ const label=badge(c),vs=p.vs.includes(c.id);
+ return '<article class="card"><div class="row">'+tile(c)+'<div class="coursecode">'+(c.track||c.id)+'<span>'+subjects[mask(c)]+'</span></div>'+book(c)+'</div><h3><button class="open" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3>'+facts(c)+(label?'<div class="badge">'+label+'</div>':'')+'<div class="cardFoot">'+(c.n==null?'<button class="text" data-a="detail" data-k="'+c.id+'">'+ic('book',16)+'Course details</button>':'<span>'+ic('peers',18)+'<b>'+c.n+'</b> students</span>')+'<button class="vs '+(vs?'on':'')+'" data-a="vs" data-k="'+c.id+'" aria-pressed="'+vs+'" aria-label="Compare '+c.title+'"><span class="box">'+(vs?ic('check',14):'')+'</span>Compare</button></div></article>'
+}
+function controls(){
+ $('#selects').innerHTML=select('topic','Subject',{'':'All subjects',...Object.fromEntries(Object.entries(subjects).filter(([k])=>courses.some(c=>c.tags.includes(k))))},f.topic)+select('credits','Credits',{'':'Credits',...Object.fromEntries([...new Set(courses.map(c=>c.ects).filter(Boolean))].sort((a,b)=>a-b).map(n=>[n,n+' ECTS']))},f.credits)+select('format','Track or format',{'':'All tracks',...Object.fromEntries([...new Set(courses.filter(c=>section==='saved'||!state.onlyMine||!c.track).map(c=>c.format))].map(v=>[v,v]))},f.format)+'<button class="secondary filtersBtn" data-a="filter">'+ic('tune')+'Filters'+(f.grade||f.fit||f.reviewed||f.format||f.level!==p.level?' •':'')+'</button>'
+}
+function render(){
+ const isHome=section==='discover',short=section==='saved';
+ $('#nav').innerHTML=[['discover','Discover','discover'],['saved','Saved','bookmark'],['compare','Compare','compare'],['peers','Peer reviews','peers']].map(([s,title,k])=>'<button data-a="'+s+'" class="'+(section===s?'current':'')+'">'+ic(k,18)+title+(s==='saved'&&p.saved.length?'<small>'+p.saved.length+'</small>':'')+'</button>').join('');
+ $('#hero').hidden=!isHome;
+ $('#finder').hidden=!(isHome||short);
+ $('#pageTitle').innerHTML=isHome?'':'<h1>'+({saved:'Saved courses',compare:'Compare courses',peers:'Peer reviews'}[section])+'</h1>';
+ $('#tune').innerHTML=ic('magic',20)+(personalized()?'Edit my matches':'Personalize matches');
+ $('#intro').textContent=personalized()?'Your profile includes '+p.topics.length+' interest areas, '+Object.keys(p.past).length+' background subjects and '+peers.length+' peer profiles.':'Compare courses by interest, preparation and feedback from classmates.';
+ $('#tray').innerHTML=p.vs.length&&(isHome||short)?'<div class="tray">'+ic('compare')+p.vs.length+' of 3 selected<button data-a="compare" class="primary">Compare</button><button class="icon" aria-label="Clear comparison" data-a="unvs">'+ic('cross')+'</button></div>':'';
+ $('#special').innerHTML='';hubHeader(isHome);
+ if(isHome||short){controls();results()}else if(section==='compare')compareView();else {peerView()}
+}
+function results(){
+ const term=$('#q').value.trim().toLowerCase();
+ let list=courses.filter(c=>section==='saved'?p.saved.includes(c.id):!p.taken.includes(c.id)&&(!state.onlyMine||!c.track)).filter(c=>
+   (!term||(c.title+' '+c.id+' '+c.format+' '+c.tags.map(t=>subjects[t]).join(' ')).toLowerCase().includes(term))&&
+   (f.level==='all'||f.level===c.level)&&(!f.topic||c.tags.includes(f.topic))&&(!f.credits||c.ects===+f.credits)&&(!f.format||f.format===c.format)&&(!f.grade||c.grade===f.grade)&&(!f.reviewed||c.source)&&(!f.fit||(c.req.length&&!ev(c).missing.length)));
+ const stats=new Map(list.map(c=>[c,ev(c)]));
+ if(order==='smart'&&personalized())list.sort((a,b)=>stats.get(b).rank-stats.get(a).rank);
+ if(order==='pop')list.sort((a,b)=>b.n-a.n);
+ if(order==='credits')list.sort((a,b)=>(a.ects||999)-(b.ects||999));
+ if(order==='alpha')list.sort((a,b)=>a.title.localeCompare(b.title));
+ const clear=term||f.credits||f.topic||f.format||f.grade||f.fit||f.reviewed||f.level!==(section==='saved'?'all':p.level);
+ $('#chips').innerHTML=[f.grade,f.reviewed?'With course notes':'',f.fit?'All listed topics covered':''].filter(Boolean).map(k=>'<span class="tag">'+k+'</span>').join('')+(clear?'<button data-a="reset" class="text">Clear filters</button>':'');
+ $('#listHead').innerHTML='<h2>'+(section==='saved'?'Your shortlist':personalized()&&order==='smart'?'Your matches':'Explore courses')+' <span>'+list.length+'</span></h2><div class="order">'+(state.items?.length?select('level','Degree level',levels,f.level):'')+select('order','Sort courses',{smart:personalized()?'Best match':'Featured',...(state.items?.some(x=>x.n!=null)?{pop:'Most students'}:{}),credits:'Fewest credits',alpha:'Course name'},order,'sort')+'</div>';
+ $('#cards').innerHTML=list.slice(0,size).map(card).join('')||empty(section==='saved'&&!p.saved.length?'Save courses to revisit them here':'No courses match these filters',section==='saved'&&!p.saved.length?'discover':'reset');
+ $('#more').innerHTML=list.length>size?'<button class="secondary" data-a="more">Show more courses ('+(list.length-size)+')</button>':''
+}
+function empty(t,a){return '<div class="empty">'+ic('book',34)+'<h3>'+t+'</h3><button class="secondary" data-a="'+a+'">'+(a==='discover'?'Browse courses':'Reset filters')+'</button></div>'}
+function go(s){section=s;f=emptyFilters();if(s==='saved')f.level='all';size=12;$('#q').value='';modal.close();render();window.scrollTo(0,0)}
+function show(title,body,actions=''){
+ modal.innerHTML='<div class="modalTop"><h2 id="modalTitle">'+title+'</h2><button autofocus class="icon" aria-label="Close" data-a="close">'+ic('cross',22)+'</button></div><div class="content">'+body+'</div>'+(actions?'<div class="actions">'+actions+'</div>':'');
+ if(!modal.open)modal.showModal();modal.scrollTop=0;
+}
+function filterBox(){show('Filter courses',''+(state.items?.length?'<h4>Degree level</h4>'+select('dlevel','Study level',levels,f.level):'')+'<h4>Track or format</h4>'+select('dformat','Class format',{'':'All tracks',...Object.fromEntries([...new Set(courses.filter(c=>section==='saved'||!state.onlyMine||!c.track).map(c=>c.format))].map(v=>[v,v]))},f.format)+(state.items?.length?'<h4>Assessment</h4>'+select('dgrade','Assessment',{'':'Any assessment',Exam:'Exam','Pass/fail':'Pass/fail'},f.grade):'')+'<div class="checks"><label><input type="checkbox" id="reviewed" '+(f.reviewed?'checked':'')+'>Only courses with preparation notes</label><label><input type="checkbox" id="fit" '+(f.fit?'checked':'')+'>Only courses where I cover all listed topics</label></div><p>Topic coverage uses your profile. Check registration rules in KSE Hub.</p>','<button class="text" data-a="reset">Reset filters</button><button class="primary" data-a="apply">Show courses</button>')}
+function bullets(c){
+ const e=ev(c);
+ return c.req.length?'<div class="badges">'+c.req.map(k=>'<span class="tag '+(e.met.includes(k)?'done':'')+'">'+(e.met.includes(k)?ic('check',14):'')+skills[k]+(p.past[k]!=null?' · '+p.past[k]+'/100':'')+'</span>').join('')+'</div>':'<p>Preparation not verified. Check the syllabus in KSE Hub.</p>'
+}
+function peerLine(c){let e=ev(c);return e.n?e.yes+' of '+e.n+' similar reviewers would take this course again.':'No reviews from similar students yet.'}
+function detail(id){
+ active=id;const c=byId[id],e=ev(c),vs=p.vs.includes(id);
+ const mean=medians[c.level],max=Math.max(c.n,mean)*1.08;
+ show(c.title,'<div class="row">'+tile(c)+'<div class="coursecode">'+id+'<span>'+(levels[c.level]||'Check level')+' · '+c.tags.map(t=>subjects[t]).join(' / ')+'</span></div>'+book(c)+'</div>'+facts(c)+(c.desc?'<p>'+c.desc+'</p>':'')+
+ (e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
+ '<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c)+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
+ (c.source?'<small class="source">'+(c.link?'<a href="'+c.link+'" target="_blank" rel="noopener">'+c.source+'</a>':c.source)+'</small>':'')+
+ (c.n==null?'':'<h4>How many students chose it?</h4>'+[[c.id,c.n],['Level median',mean]].map(([name,n])=>'<div class="bar"><span>'+name+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
+ '<p class="hint">Counts from your imported catalog. These figures do not measure satisfaction.</p>')+'<h4>Peer feedback</h4><p>'+peerLine(c)+'</p><div class="row links"><button class="text" data-a="review" data-k="'+id+'">I took this course</button><a href="https://hub.kse.today/electives" target="_blank" rel="noopener">KSE Hub</a></div>',
+ '<button class="secondary" data-a="vs" data-k="'+id+'">'+ic('compare')+(vs?'Remove':'Compare')+'</button><button class="primary" data-a="profile">'+ic('tune')+'Edit profile</button>')
+}
+function compareView(){
+ let a=p.vs.map(k=>byId[k]).filter(Boolean);
+ $('#special').innerHTML='<p>Choose up to three courses to compare preparation, credits and student feedback.</p><div class="row">'+(a.length<3?'<label class="select add">'+ic('plus')+'<select id="add" aria-label="Add course to comparison">'+courseOptions('',p.vs,'Add a course')+'</select>'+ic('down',16)+'</label>':'')+(a.length?'<button class="text" data-a="unvs">Clear all</button>':'')+'</div>'+
+ (!a.length?empty('Pick your first course above or in Discover','discover'):'<div class="table"><table><thead><tr><th>Course</th>'+a.map(c=>'<th>'+tile(c)+'<button class="icon" data-a="vs" data-k="'+c.id+'" aria-label="Remove '+c.title+'">'+ic('cross')+'</button><button class="ct" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></th>').join('')+'</tr></thead><tbody>'+
+ [['Credits',c=>(c.ects||'—')+' ECTS'],['Track or delivery',c=>c.format],['Assessment',c=>c.grade],['Students',c=>c.n==null?'Unknown':c.n+' · median '+medians[c.level]],['Interests',c=>ev(c).hits.map(k=>subjects[k]).join(', ')||'No match recorded'],['Background',bullets],['Course notes',c=>c.note||'Check KSE Hub'],['Peer reviews',peerLine]].map(([k,fn])=>'<tr><th>'+k+'</th>'+a.map(c=>'<td>'+fn(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Combined workload · <b>'+a.reduce((s,c)=>s+c.ects,0)+' ECTS'+(a.some(c=>!c.ects)?' plus unknown credits':'')+'</b></p>')
+}
+function courseOptions(chosen='',exclude=[],label='Select a course'){
+ return '<option value="">'+label+'</option>'+[...courses].sort((a,b)=>a.title.localeCompare(b.title)).filter(c=>!exclude.includes(c.id)).map(c=>'<option value="'+c.id+'" '+(chosen===c.id?'selected':'')+'>'+c.title+' · '+c.id+'</option>').join('')
+}
+function profile(tab='topics'){
+ mode=tab;let tabs={topics:'Interests',past:'Background',history:'History',import:'Import'};
+ let content='<div class="tabs">'+Object.entries(tabs).map(([k,t])=>'<button class="'+(tab===k?'active':'')+'" data-a="tab" data-k="'+k+'">'+t+'</button>').join('')+'</div>';
+ if(tab==='topics')content+=''+(state.items?.length?'<h4>Degree level</h4>'+select('myLevel','My degree level',levels,draft.level):'')+'<h4>What would you like to explore?</h4><div class="pills">'+Object.entries(subjects).filter(([k])=>courses.some(c=>c.tags.includes(k))).map(([k,v])=>'<button class="pill '+(draft.topics.includes(k)?'active':'')+'" aria-pressed="'+draft.topics.includes(k)+'" data-a="topic" data-k="'+k+'">'+ic(k,17)+v+'</button>').join('')+'</div><p>In Background, check what you’ve studied to see which courses build on your skills.</p>';
+ if(tab==='past')content+='<p>Check subjects you have studied. Optional scores out of 100 help order courses with similar prerequisites.</p><div class="skills">'+Object.entries(skills).map(([k,v])=>'<div><label><input type="checkbox" data-skill="'+k+'" '+(k in draft.past?'checked':'')+'>'+v+'</label><input type="number" aria-label="'+v+' score" min="0" max="100" step="any" data-grade="'+k+'" placeholder="/100" value="'+(draft.past[k]??'')+'" '+(k in draft.past?'':'disabled')+'></div>').join('')+'</div>';
+ if(tab==='history')content+='<p>Hide courses you have already taken. Add any feedback in Peer reviews.</p><label class="select add"><select id="took" aria-label="Previously taken course">'+courseOptions('',draft.taken,'Add a course')+'</select>'+ic('down')+'</label>'+draft.taken.map(id=>'<div class="line">'+byId[id].title+'<button class="text" data-a="retake" data-k="'+id+'">Remove</button></div>').join('')+'<p class="hint">Removing a course also removes your review of it. Add related topics separately under Background.</p>';
+ if(tab==='import')content+='<button class="secondary" data-a="hub">Course catalog &amp; KSE Hub</button><h4>Import a Hub response</h4><p>Manual entry works without API access. Use a JSON array from <code>/me/grades</code> or <code>/me/courses</code> if you already have one. You can also enter subjects manually.</p><input type="file" accept=".json" id="json" aria-label="Hub data file"><div class="checks"><label><input type="checkbox" id="hundred">Missing maximum scores are out of 100</label></div><button data-a="read" class="secondary">Read file</button><p role="status" id="report"></p><p class="hint">Review matches before applying. A recognized title can indicate an ongoing course. Grades without a known scale are left blank.</p>';
+ show('My profile',content+'<p class="privacy">'+ic('lock',16)+'Data stays in this tab. Closing it can clear your work.</p>','<button class="text" data-a="wipe">Clear my data</button>'+(tab==='topics'?'<button data-a="tab" data-k="past" class="secondary">Background</button>':'')+'<button class="primary" data-a="use">Apply profile</button>')
+}
+function review(id=''){
+ show('Review a course','<p>Choose a course you’ve taken. Your review is saved in this tab until you decide to export it.</p><label class="select add"><select id="which" aria-label="Course to review">'+courseOptions(id)+'</select>'+ic('down')+'</label><h4>Would you take it again?</h4><div class="pills">'+[true,false].map(v=>'<button class="pill '+(p.reviews[id]===v?'active':'')+'" data-a="vote" data-k="'+v+'">'+(v?'Yes':'No')+'</button>').join('')+'</div><p class="hint">Voting adds the course to your history and hides it from Discover.</p>')
+}
+function peerView(){
+ const reviewed=Object.keys(p.reviews);
+ $('#special').innerHTML='<p>See what students with similar interests or course histories would choose again.</p><div class="pair"><section class="panel"><h2>My reviews · '+reviewed.length+'</h2><p>Add your own experience, then download a file you can share with classmates.</p><button class="primary" data-a="review">'+ic('plus')+'Review a course</button>'+reviewed.map(id=>'<div class="line"><button class="text" data-a="review" data-k="'+id+'">'+byId[id].title+'</button><b>'+(p.reviews[id]?'Yes':'No')+'</b><button class="icon" aria-label="Delete review" data-a="unvote" data-k="'+id+'">'+ic('cross')+'</button></div>').join('')+(reviewed.length?'<p><button class="secondary" data-a="export">Export my reviews</button></p>':'')+'</section><section class="panel"><h2>Peer profiles · '+peers.length+'</h2><p>Import review files shared voluntarily by your classmates. Only reviewers with overlapping interests or backgrounds influence your matches.</p><label class="secondary upload">'+ic('peers')+'Import peer reviews<input type="file" multiple accept=".json" id="peers" aria-label="Import peer reviews"></label><p id="peerstatus" role="status" class="hint"></p>'+(peers.length?'<p><button class="text" data-a="forget">Remove peer files</button></p>':'')+'</section></div><h2>Feedback on your matches</h2>'+
+ (courses.some(c=>ev(c).n&&!p.taken.includes(c.id))?courses.filter(c=>ev(c).n&&!p.taken.includes(c.id)).sort((a,b)=>ev(b).rank-ev(a).rank).map(c=>'<div class="line"><button class="text" data-a="detail" data-k="'+c.id+'">'+c.title+'</button>'+peerLine(c)+'</div>').join(''):'<p>No matching feedback yet. Fill out your profile and import a peer’s review file to compare.</p>')+'<button class="text" data-a="about">How matching works</button>'
+}
+function about(){
+ show('How PeerPick works','<h4>Public catalog</h4><p>Explore '+publicRows.length+' courses from KSE’s <a target="_blank" rel="noopener" href="'+source24+'">2024</a> and <a target="_blank" rel="noopener" href="'+source25+'">2025</a> Applied Mathematics study plans. These include minor subjects and electives. Check current availability, credits and requirements in KSE Hub. PP labels are local identifiers.</p><h4>Ranking</h4><p>Interest matches give up to 48 points. Preparation adds up to 38. An ungraded subject counts at 82%, a grade contributes 50% plus half your score out of 100. When available, enrollment contributes up to six points. The result is a ranking, not a grade prediction.</p><h4>Peer reviews</h4><p>Only profiles you import are used. Reviewers must share at least 20% of the combined interests, subjects and previous courses, excluding the course being rated. Votes are weighted by that overlap. The net vote is divided by two plus the total weight and multiplied by 32.</p><h4>Syllabus check</h4><p>Suggested preparation is an editorial estimate. Confirm topics against your syllabus before relying on the ranking.</p>');
+}
+function compareId(k){
+ if(!byId[k])return;
+ if(!p.vs.includes(k)&&p.vs.length>=3)return msg('Compare up to three courses. Remove one first.');
+ toggle(p.vs,k);save();render();if(modal.open)detail(k)
+}
+function reset(){f=emptyFilters();if(section==='saved')f.level='all';$('#q').value='';order='smart';size=12;modal.close();render()}
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('[data-a]');if(!btn)return;
+ const {a,k}=btn.dataset;
+ hubClick(a,k,btn);
+ if(['discover','saved','peers','compare'].includes(a))return go(a);
+ if(a==='about')about();
+ if(a==='close')modal.close();
+ if(a==='filter')filterBox();
+ if(a==='reset')reset();
+ if(a==='more'){size+=12;results()}
+ if(a==='detail')detail(k);
+ if(a==='apply'){Object.assign(f,{level:$('#dlevel')?.value||p.level,format:$('#dformat').value,grade:$('#dgrade')?.value||'',fit:$('#fit').checked,reviewed:$('#reviewed').checked});size=12;modal.close();render()}
+ if(a==='save'){toggle(p.saved,k);save();render();if(modal.open)detail(k);else msg(p.saved.includes(k)?'Added to Saved':'Removed from Saved')}
+ if(a==='vs')compareId(k);
+ if(a==='unvs'){p.vs=[];save();render()}
+ if(a==='profile'){draft=structuredClone(p);profile()}
+ if(a==='tab')profile(k);
+ if(a==='topic'){toggle(draft.topics,k);btn.classList.toggle('active');btn.setAttribute('aria-pressed',String(draft.topics.includes(k)))}
+ if(a==='retake'){toggle(draft.taken,k);delete draft.reviews[k];profile('history')}
+ if(a==='use'){p=draft;save();order='smart';go('discover');msg('Matches updated')}
+ if(a==='wipe')show('Clear local data?','<p>This removes this tab’s profile, grades, saved courses, comparisons and reviews, including imported files.</p>','<button data-a="close" class="secondary">Cancel</button><button data-a="erase" class="primary">Clear all</button>');
+ if(a==='erase'){draft=null;clearLocalExtras();p=blank();peers=[];state.uid=crypto.randomUUID?.()||Math.random().toString(36).slice(2);save();go('discover')}
+ if(a==='read'){
+   const file=$('#json').files[0],target=$('#report'),flag=$('#hundred').checked;
+   if(!file||file.size>3000000){target.textContent='Choose a JSON file smaller than 3 MB.';return}
+   try{let parsed=parseProfile(await file.text(),flag);if(!target.isConnected)return;
+   for(const [key,val] of Object.entries(parsed.past))if(val!==null||!(key in draft.past))draft.past[key]=val;
+   draft.taken=[...new Set([...draft.taken,...parsed.taken])];
+   target.textContent=Object.keys(parsed.past).length+' subjects, '+parsed.taken.length+' courses matched. '+parsed.unknown+' rows skipped. '+parsed.noMax+' scores left blank. Review Background and History before applying.'}catch{target.textContent='Could not read this file. Use a JSON array of Hub grades or courses.'}
+ }
+ if(a==='review')review(k);
+ if(a==='vote'){const id=$('#which').value;if(!id){$('#which').focus();$('#which').setCustomValidity('Choose a course first.');$('#which').reportValidity();return}p.reviews[id]=k==='true';if(!p.taken.includes(id))p.taken.push(id);save();go('peers');msg('Review saved in this tab')}
+ if(a==='unvote'){delete p.reviews[k];save();render()}
+ if(a==='forget'){peers=[];save();render();msg('Imported files removed')}
+ if(a==='export')show('Share your reviews?','<p>The file contains your interests, checked subjects, course history, yes/no reviews and a random ID to avoid duplicates. Names and grades are excluded. A distinctive course combination could still identify you.</p><p>Share it only with people you trust. Nothing is sent automatically.</p>','<button class="secondary" data-a="close">Cancel</button><button class="primary" data-a="download">Download JSON</button>');
+ if(a==='download'){const data=exportPeer(p,state.uid),url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='PeerPick-'+state.uid.slice(0,8)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);modal.close()}
+});
+document.addEventListener('change',async e=>{
+ const x=e.target,k=x.id,v=x.value;
+ if(k in f&&Object.hasOwn(f,k)){f[k]=v;size=12;render()}
+ if(k==='order'){order=v;size=12;results()}
+ if(k==='add'&&v)compareId(v);
+ if(k==='myLevel')draft.level=v;
+ if(k==='took'&&v){draft.taken.push(v);profile('history')}
+ if(k==='which')review(v);
+ if(x.dataset.skill){let key=x.dataset.skill;const g=x.closest('div').querySelector('[data-grade]');if(x.checked)draft.past[key]=null;else{delete draft.past[key];g.value=''}g.disabled=!x.checked}
+ if(x.dataset.grade){const key=x.dataset.grade;draft.past[key]=v===''?null:Math.max(0,Math.min(100,+v));x.value=draft.past[key]??''}
+ if(k==='peers'){
+  let skipped=0,duplicates=0,added=0;
+  for(const file of [...x.files].slice(0,500)){try{
+    if(file.size>50000)throw Error();let obj=validPeer(JSON.parse(await file.text()));
+    if(obj.uid===state.uid||peers.some(a=>a.uid===obj.uid)){duplicates++;continue}
+    peers.push(obj);added++;
+  }catch{skipped++}}
+  skipped+=Math.max(0,x.files.length-500);save();render();if($('#peerstatus'))$('#peerstatus').textContent=added+' imported · '+duplicates+' own or duplicate files · '+skipped+' skipped.'
+ }
+});
+$('#mag').innerHTML=ic('search',21);$('#person').innerHTML=ic('person',20);$('#chev').innerHTML=ic('down',16);
+$('#q').oninput=()=>{size=12;results()};
+document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'&&!$('#finder').hidden&&e.target!==$('#q')){e.preventDefault();$('#q').focus()}});
+modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});

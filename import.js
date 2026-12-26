@@ -1,0 +1,100 @@
+const synopsis=new Map(courses.map(c=>[c.id,{req:c.req,note:c.note,source:c.source}]));
+const verifiedSize=courses.length;
+const codeOK=k=>typeof k==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.-]{0,44}$/.test(k)&&!Object.hasOwn(Object.prototype,k);
+function updateNotes(){
+ for(const c of courses){
+  Object.assign(c,synopsis.get(c.id));
+  const tags=arr(state.notes?.[c.id]).filter(k=>Object.hasOwn(skills,k));
+  if(Array.isArray(state.notes?.[c.id])){c.req=tags;c.note=(c.note||'')+' You reviewed the topic list.';c.source=c.source||'Your syllabus review'}
+ }
+}
+function analyseSyllabus(id){
+ const c=byId[id];
+ show('Check a syllabus','<p>'+c.title+'</p><p>Paste the prerequisites or select them below. Matching uses subject keywords in English and Ukrainian. Confirm any suggestions. Only your topic selections are saved in this tab.</p><textarea id="syll" rows="5" maxlength="60000" aria-label="Syllabus text" placeholder="Paste prerequisites here"></textarea><button class="text" data-a="detect">Find topics</button><p role="status" id="detectReport"></p><div class="checks">'+Object.entries(skills).map(([key,title])=>'<label><input type="checkbox" data-prep="'+key+'" '+(c.req.includes(key)?'checked ':'')+'>'+title+'</label>').join('')+'</div>','<button class="secondary" data-a="detail" data-k="'+id+'">Back</button><button class="primary" data-a="setPrep" data-k="'+id+'">Use checked topics</button>')
+}
+const phrases={prob:/probabil|ймовірн/i,lin:/linear algebra|лінійн\w* алгебр|лінійн[аоїу]* алгебр/i,prog:/programming|python|програмуван/i,analysis:/real analysis|математичн[ийого]* аналіз/i,calc:/\bcalculus\b|диференціальн[ео] числення/i,multi:/multivaria|several variables|багатьох змінних/i,opt:/optimi[sz]ation (i|1)\b|оптимізації 1/i,proof:/proof[- ]based|доведень/i,geo:/analytic(al)? geometry|coordinate geometry|аналітичн[аоуі]* геометр/i,stats:/mathematical statistics|математичн[аіоу]* статистик/i,diff:/differential equations|диференціальн[іих]* рівнян/i,sql:/\bsql\b/i,eng:/data engineering concepts/i,group:/group theory|теорі[яї] груп/i,ring:/ring theory|theory of rings|теорі[яї] кілець/i,micro:/intermediate micro|мікроекономік/i,psy:/intro(duction)? to psychology|загальн[аоїу]* психолог/i};
+
+const arr=x=>Array.isArray(x)?x:[];
+const hesc=escapeText;
+function requirements(c){
+ const missing=ev(c).missing;
+ return (missing.length?'<p class="hint">Review '+missing.map(k=>skills[k]).join(', ')+'. You may already know these subjects.</p>':'')+'<button class="text" data-a="syllabus" data-k="'+c.id+'">Check a syllabus</button>';
+}
+function openImport(){
+ show('Course catalog &amp; KSE Hub',
+ '<p>Use the public study plans or add your own course list. Files are processed in this tab.</p><h4>Import a catalog</h4><p>Choose your downloaded PeerPick HTML snapshot or a JSON list of courses. For grades, choose Import grades below.</p><input type="file" accept=".html,.json" id="catalogFile" aria-label="Catalog file"><p><button class="primary" data-a="loadFile">Load catalog</button></p><div role="status" id="catalogStatus"></div><details><summary>JSON format</summary><p>Use a list of objects or a Hub response with a courses or result list. Include discipline_code and title. Fields ects, level, tags, n, format and grade_type are optional.</p><code>[{"discipline_code":"DEMO1","title":"Example","ects":4,"level":"BA","tags":["math"]}]</code></details><h4>University services</h4><p>Confirm choices in <a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">KSE Hub</a>. This public version cannot sign in for you. The <a href="https://peerpick-kse.ikucha.chatgpt.site" target="_blank" rel="noopener noreferrer">private PeerPick site</a> requires separate owner access. Nothing from this tab is sent there.</p>',
+ '<button class="text" data-a="privacy">Privacy</button><button class="secondary" data-a="grades">Import grades</button><button class="primary" data-a="close">Done</button>')
+}
+function parseCatalog(text){
+ let rows;
+ const raw=text.match(/const raw\s*=\s*\x60([^\x60]+)\x60/);
+ if(raw){
+  rows=raw[1].trim().split(/\r?\n/).map(line=>{
+   const [discipline_code,ects,n,type,tags,...words]=line.trim().split(/\s+/);
+   const level=['MA','PhD'].includes(words.at(-1))?words.pop():'BA';
+   return {discipline_code,ects,n,level,title:words.join(' '),tags:tags.split('+'),format:formats[type[1]],grade_type:type[0]==='p'?'Pass/fail':'Exam'};
+  })
+ }else{
+  rows=JSON.parse(text);if(!Array.isArray(rows))rows=rows?.result??rows?.courses;
+ }
+ if(!Array.isArray(rows)||rows.length>1500||!rows.length)throw Error('No course list');
+ const keep=new Map();
+ for(const x of rows){
+  const id=x?.discipline_code||x?.code,title=typeof x?.title==='string'?x.title.trim().slice(0,180):'';
+  if(!codeOK(id)||!title||publicRows.some(r=>r[0]===id))continue;
+  const known=courses.slice(0,verifiedSize).find(c=>c.title.toLowerCase()===title.toLowerCase());
+  const tags=[...new Set(arr(x.tags).filter(k=>typeof k==='string'&&Object.hasOwn(subjects,k)))].slice(0,2);
+  const n=x.n!=null&&Number.isInteger(+x.n)&&+x.n>=0&&+x.n<=50000?Number(x.n):null;
+  keep.set(id,{id,title:escapeText(title),n,ects:x.ects>0&&x.ects<=120?+x.ects:0,level:['MA','PhD','BA'].includes(x.level)?x.level:'BA',format:Object.values(formats).includes(x.format)?x.format:'Check Hub',grade:['Pass/fail','Exam'].includes(x.grade_type)?x.grade_type:'Check Hub',tags:tags.length?tags:known?.tags||['other'],req:known?.req||[],note:'Imported in this tab. Confirm course details with the university.'});
+ }
+ if(!keep.size)throw Error('Invalid format');
+ return [...keep.values()];
+}
+function restoreCourses(){
+ for(const c of arr(state.items)){
+  if(!codeOK(c.id)||Object.hasOwn(byId,c.id))continue;
+  courses.push(c);byId[c.id]=c;synopsis.set(c.id,{req:c.req,note:c.note,source:c.source});
+ }
+ for(const level of ['BA','MA','PhD']){
+   const a=courses.filter(c=>c.level===level&&c.n!=null).map(c=>c.n);
+   medians[level]=a.length?median(a):0;
+ }
+}
+function clearLocalExtras(){
+ state.items=[];state.notes={};state.onlyMine=false;
+ for(const c of courses.splice(verifiedSize)){delete byId[c.id];synopsis.delete(c.id)}
+ updateNotes();try{sessionStorage.removeItem(dataKey)}catch{}
+}
+function hubHeader(home){
+ const el=$('#hubStatus');el.hidden=!home||!state.items?.length;
+ if(!el.hidden)el.innerHTML='<div class="line"><span>'+state.items.length+' courses imported</span><button data-a="toggleList" class="text">'+(state.onlyMine?'Include public catalog':'Imported courses only')+'</button></div>';
+}
+function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
+async function hubClick(a,k,btn){
+ if(a==='hub')openImport();
+ if(a==='grades'){draft=structuredClone(p);profile('import')}
+ if(a==='privacy')privacy();
+ if(a==='toggleList'){state.onlyMine=!state.onlyMine;save();go('discover');f.level='all';results()}
+ if(a==='loadFile'){
+  const file=$('#catalogFile').files[0],out=$('#catalogStatus');
+  if(!file||file.size>4000000){out.textContent='Select a PeerPick HTML or JSON file smaller than 4 MB.';return}
+  try{
+   const items=parseCatalog(await file.text());if(!out.isConnected)return;
+   const pool=new Map(arr(state.items).map(v=>[v.id,v]));for(const x of items)pool.set(x.id,x);
+   if(pool.size>1500)throw Error();
+   for(const c of courses.splice(verifiedSize)){delete byId[c.id];synopsis.delete(c.id)}
+   state.items=[...pool.values()];state.onlyMine=true;restoreCourses();updateNotes();save();
+   go('discover');f.level='all';results();msg(items.length+' courses loaded in this tab');
+  }catch{out.textContent='No valid catalog found. Check the file format and course codes.'}
+ }
+  if(a==='syllabus')analyseSyllabus(k);
+ if(a==='detect'){
+ const input=$('#syll').value;let n=0;
+ for(const x of modal.querySelectorAll('[data-prep]'))if(phrases[x.dataset.prep].test(input)){x.checked=true;n++}
+ $('#detectReport').textContent=n+' topics detected. Confirm actual prerequisites below.'
+ }
+ if(a==='setPrep'){(state.notes??={})[k]=[...modal.querySelectorAll('[data-prep]:checked')].map(x=>x.dataset.prep);updateNotes();save();render();detail(k)}
+
+}
+subjects.other='Other subjects';icons.other=icons.book;
+restoreCourses();updateNotes();render();

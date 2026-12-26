@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>PeerPick · KSE Elective Finder</title><link rel="stylesheet" href="./style.css"><link rel="icon" href="./icon.svg">
+<body>
+<header><div class="wrap head">
+<button data-a="discover" class="brand"><svg viewBox="0 0 40 40" width="37" height="37" fill="none"><path d="M2 7Q11 6 18 13V35Q10 29 2 30Z" fill="#7454ed"/><path d="M21 13Q28 6 38 7V30Q29 29 21 35Z" fill="#5133c8"/><path d="M10 2Q18 3 20 10Q23 3 30 2L20 6Z" fill="#9170fa"/><path d="M9 1L18 7V10L9 4ZM31 1L22 7V10L31 4Z" fill="#8f72f7"/></svg>PeerPick</button>
+<nav id="nav"></nav><button class="identity" data-a="profile"><span id="person"></span><span>My profile</span><span id="chev"></span></button></div></header>
+<main class="wrap"><section class="hero" id="hero"><div class="heroContent"><div class="kicker"><span>KSE</span><i></i>Public study plans</div><h1>Find your electives</h1><p id="intro">Explore courses based on your interests, past grades and what other students chose.</p><button data-a="profile" class="primary" id="tune"></button> <button class="secondary hubOpen" data-a="hub">Import courses</button></div><div class="heroArt" aria-hidden="true"><svg viewBox="0 0 495 235" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".75" fill="#352768"/></pattern>
+ <g id="spark"><path d="M0-13Q2-1 10 0Q2 1 0 13Q-2 1-10 0Q-2-1 0-13Z" stroke="#1f1d34" stroke-width="1.8" stroke-linejoin="round" fill="#ffcb48"/></g>
+</defs>
+<path d="M80 235C34 146 151 138 171 85C215-15 373-3 410 104C429 154 482 172 454 235" fill="#dad2ff"/>
+<g stroke="#7061c9" opacity=".65" stroke-width="1.7" stroke-dasharray="5 6" stroke-linecap="round">
+<path d="M24 183C57 169 81 134 64 122C44 107 32 144 67 145C100 145 115 104 115 90"/>
+<path d="M357 99C405 119 471 112 458 88C449 74 428 97 456 117C479 134 481 160 465 169"/>
+</g>
+<g stroke="#1f1d34" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+<g transform="translate(68 55) rotate(-10)">
+<path d="M0 3L83 0L25 26Z" fill="white"/><path d="M25 26L25 44L42 31L83 0Z" fill="#a18bf7"/>
+<path d="M25 44L33 28L43 31Z" fill="#1f1d34"/><path d="M33 28L83 0L65 45Z" fill="#fff"/>
+</g>
+<path d="M367 235C378 220 393 202 388 176C379 137 348 125 320 121C309 116 310 95 311 77L269 103L262 133C220 147 198 171 191 235" fill="#ffbe94"/>
+<path d="M269 111L309 84Q293 137 263 131Z" stroke="none" fill="#1f1d34"/>
+<path d="M173 235Q186 152 248 139Q270 164 314 118C379 125 400 168 414 235" fill="#8162e3"/>
+<path d="M315 124C348 80 403 127 371 151Q349 134 315 124" fill="#9679f9"/>
+<path d="M340 153C358 168 358 191 372 209M331 187L344 224M397 191Q398 222 381 235" />
+<path d="M387 164Q417 211 414 235H368Q401 218 387 164" fill="url(#dots)" stroke="none"/>
+<path d="M240 61Q223 82 220 108Q212 120 224 120Q220 146 241 148Q273 150 294 113Q311 117 317 97Q317 85 302 85Q301 46 267 45Z" fill="#ffd1b3"/>
+<path d="M298 97Q300 90 307 92M253 125Q243 133 237 128"/>
+<path d="M222 88Q229 84 236 88M252 83Q263 77 270 84" stroke-width="3.2"/>
+<ellipse cx="230" cy="103" rx="2.9" ry="5.8" fill="#1f1d34" stroke="none" transform="rotate(15 230 103)"/>
+<ellipse cx="256" cy="101" rx="3.1" ry="6" fill="#1f1d34" stroke="none" transform="rotate(15 256 101)"/>
+<path d="M236 103L231 114L236 115" stroke-width="1.7"/>
+<path d="M262 112L259 117M268 111L265 116M274 110L271 115" stroke="#ec8d78" stroke-width="2"/>
+<path d="M221 73C191 67 211 45 233 38C272 3 331 24 336 59C356 75 340 112 313 112L307 85Q289 86 280 59Q270 75 252 74L260 57C246 67 232 73 221 73Z" fill="#1f1d34"/>
+<path d="M319 46C315 18 358 6 363 34C394 22 398 60 377 66C397 95 356 107 340 89Z" fill="#1f1d34"/>
+<path d="M331 42Q350 33 357 49M349 66Q373 64 375 47M222 55Q243 51 251 40" stroke="#655984" stroke-width="1.7"/>
+<path d="M245 32C270 10 336 19 322 85L310 82C323 29 277 23 245 32" fill="#ffcc4d"/>
+<g transform="rotate(12 311 97)"><rect x="292" y="73" width="40" height="49" rx="18" fill="#ffce54"/><rect x="301" y="74" width="33" height="47" rx="16" fill="#ffdc7f"/><path d="M312 108V94L324 89V102M312 107C307 112 304 106 312 104M324 102C319 107 316 101 324 99" stroke-width="2"/></g>
+<path d="M249 141L268 160L313 119L332 130C319 148 283 164 266 169Z" fill="#a88cff"/>
+<path d="M243 142C224 129 191 127 183 146L202 157L237 156Z" fill="#a88cff"/>
+<path d="M287 165L294 193M240 157L237 179" stroke="#fff8ea" stroke-width="4"/>
+<path d="M98 151C135 149 173 162 198 184Q222 158 299 154L321 235H128Z" fill="#1f1d34"/>
+<path d="M107 143Q145 129 198 176Q240 136 289 144L313 226L139 229Z" fill="#fffcef"/>
+<path d="M121 147C141 145 170 157 198 180Q226 153 277 150" stroke-width="1.6"/>
+<path d="M91 151L131 235H222L200 185Q147 155 91 151Z" fill="#ffcf53"/>
+<path d="M200 185Q237 159 302 153L322 235H222Z" fill="#ffdf79"/>
+<path d="M103 161Q156 168 193 190L209 235M213 182L234 235" stroke-width="1.6"/>
+<path d="M256 167L268 164L273 182L265 178L260 185Z" fill="#fa7859"/>
+<path d="M139 235Q109 235 101 220L90 202Q87 194 97 196Q87 184 99 186Q94 175 107 180L128 195Q127 183 134 186L146 208Q153 225 139 235" fill="#ffd1b3"/>
+<path d="M99 186L117 200M97 196L111 207M104 212L110 217" stroke-width="1.8"/>
+<path d="M369 235L346 204Q340 202 339 196C333 162 307 170 290 179Q284 183 291 188Q276 195 286 201Q278 210 289 212Q282 222 307 222L318 235" fill="#ffd1b3"/>
+<path d="M291 188L308 184M286 201L306 195M289 212L303 208" stroke-width="1.8"/>
+<path d="M301 235Q327 194 354 195L381 235" fill="#9679f9"/><path d="M318 235Q321 217 353 205M337 235L359 213" stroke-width="1.8"/>
+<path d="M167 102L174 115M182 99L183 111M160 119L168 123"/>
+<g transform="translate(390 140) rotate(-14)"><rect width="67" height="53" rx="7" fill="#87e5c4"/><path d="M11 13L15 17L23 8M13 29L17 33L25 23M32 14H54M32 29H53M13 43H40" stroke-width="2.5"/></g>
+</g>
+<use href="#spark" x="188" y="40"/><use href="#spark" x="415" y="54"/><use href="#spark" x="54" y="211"/><use href="#spark" transform="translate(459 192) scale(.62)"/>
+<path d="M387 73L396 82M396 73L387 82M78 100H87M82 95V105" stroke="#5e43c7" stroke-width="3.2" stroke-linecap="round"/>
+</svg>
+</div></section>
+<div id="hubStatus" hidden></div><div id="pageTitle"></div>
+<section id="finder"><div class="filters"><label class="search" id="find"><span id="mag"></span><input id="q" type="search" autocomplete="off" placeholder="Search by title, track or code" aria-label="Search by title, track or code"><kbd>/</kbd></label><div id="selects"></div></div>
+<div id="chips"></div>
+<div id="listHead"></div><div id="cards" class="grid"></div><div id="more"></div></section>
+<section id="special"></section>
+<footer><span>Independent project · <button data-a="hub">KSE Hub</button> · <button data-a="privacy">Data &amp; privacy</button></span><div><button data-a="about">How it works</button><a href="https://hub.kse.today/electives" target="_blank" rel="noopener">KSE Hub</a></div></footer></main>
+<div id="tray"></div><dialog id="dialog" aria-labelledby="modalTitle"></dialog><div id="toast" role="status"></div>
+<script src="./catalog.js"></script><script src="./match.js"></script><script src="./app.js"></script><script src="./import.js"></script></body></html>

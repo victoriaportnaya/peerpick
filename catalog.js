@@ -1,0 +1,67 @@
+const subjects={math:"Mathematics",ai:"Artificial intelligence",econ:"Economics & finance",data:"Data analytics",code:"Computer science",business:"Business",psy:"Psychology",science:"Natural sciences",arts:"Humanities",policy:"Public policy",law:"Law",sec:"Cybersecurity"};
+const skills={prob:"Probability",lin:"Linear algebra",prog:"Programming",analysis:"Real analysis",calc:"Calculus",multi:"Multivariable calculus",opt:"Optimization I",proof:"Proof-based math (1 year)",geo:"Coordinate geometry",stats:"Mathematical statistics",diff:"Differential equations",sql:"SQL",eng:"Data Engineering Concepts",group:"Group theory",ring:"Ring theory",micro:"Intermediate microeconomics",psy:"Introductory psychology"};
+const source24="https://kse.ua/kse-media/wp-content/uploads/2024/07/Prikladna-matematika.pdf";
+const source25="https://kse.ua/kse-media/wp-content/uploads/2025/03/Prikladna-matematika-1.pdf";
+const publicRows=[
+ ["PP-001", "Applied Stochastic Processes", 5, 3, "Financial math", ["math", "econ"], ["prob", "analysis"], "Model queues, random trajectories and changes in risk over time."],
+ ["PP-002", "Data Science", 6, 4, "Data science", ["data", "code"], ["prog", "stats"], "Turn a raw dataset into a tested model and explain its limitations."],
+ ["PP-003", "Financial Derivatives", 4, 3, "Financial math", ["econ", "math"], ["prob", "calc"], "Compare option payoffs and reason about pricing and hedging."],
+ ["PP-004", "Graph and Network Analysis", 4, 3, "Computer science", ["code", "math"], ["prog", "lin"], "Study connectivity, paths and structure in real networks."],
+ ["PP-005", "Machine Learning", 0, 0, "Stochastics", ["ai", "data"], ["prog", "lin", "prob"], "Train models and decide how well they generalize to unseen observations."],
+ ["PP-006", "Product Analytics", 4, 3, "Digital business", ["business", "data"], ["stats"], "Choose product metrics and interpret evidence from user behavior."],
+ ["PP-007", "Fields and Galois Theory", 0, 0, "Algebra", ["math"], ["group", "ring"], "Use field extensions and symmetries to study solutions of polynomials."],
+ ["PP-008", "Econometrics", 5, 4, "Social science", ["econ", "data"], ["stats", "lin"], "Connect regression estimates to questions about economic behavior."],
+ ["PP-009", "Experiment Design", 5, 3, "Industrial math", ["data", "math"], ["stats", "prob"], "Plan treatments, randomization and measurements before collecting data."],
+ ["PP-010", "Industrial Automation and Robotics", 4, 4, "Industrial math", ["code", "science"], ["prog", "lin"], "Explore how algorithms and sensors control physical systems."],
+ ["PP-011", "Financial Mathematics", 0, 0, "Stochastics", ["math", "econ"], ["prob", "calc"], "Use probability and discounting to compare future cash flows."],
+ ["PP-012", "Big Data Analytics", 4, 4, "Data science", ["data", "code"], ["prog", "sql"], "Explore methods for processing datasets that outgrow a single workflow."],
+ ["PP-013", "Actuarial Mathematics", 4, 3, "Risk assessment", ["math", "econ"], ["prob", "stats"], "Model insurance claims, uncertain lifetimes and reserves."],
+ ["PP-014", "Time Value of Money", 2, 2, "Financial math", ["econ", "business"], ["calc"], "Compare payment streams using interest rates and present values."],
+ ["PP-015", "Financial Economics", 4, 4, "Financial math", ["econ", "math"], ["micro", "prob"], "Investigate the connection between asset returns and risk."],
+ ["PP-016", "Corporate Finance", 4, 3, "Financial math", ["business", "econ"], ["micro"], "Evaluate business investment and funding decisions."],
+ ["PP-017", "Financial Accounting", 4, 4, "Risk assessment", ["business", "econ"], [], "Read statements and understand how transactions change them."],
+ ["PP-018", "Applied Integral Equations", 4, 3, "Industrial math", ["math", "science"], ["calc", "analysis"], "Study models whose unknown functions appear inside integrals."],
+ ["PP-019", "Control Theory and System Dynamics", 4, 4, "Industrial math", ["math", "science"], ["diff", "lin"], "Investigate feedback, stability and control in evolving systems."],
+ ["PP-020", "Mathematical Methods in Engineering", 5, 4, "Industrial math", ["math", "science"], ["calc", "lin"], "Translate engineering problems into mathematical models."],
+ ["PP-021", "Environmental and Energy Systems", 4, 4, "Industrial math", ["science", "math"], ["calc"], "Explore modeling choices for energy use and environmental constraints."],
+ ["PP-022", "Computational Fluid Dynamics", 4, 4, "Industrial math", ["science", "code"], ["diff", "prog"], "Simulate fluid flows with numerical methods."],
+ ["PP-023", "Network Optimization and Supply Chains", 4, 4, "Industrial math", ["math", "business"], ["opt", "lin"], "Design efficient routes and allocate flows under capacity limits."],
+ ["PP-024", "Reliability Management", 4, 4, "Industrial math", ["business", "math"], ["prob"], "Analyze failure risks and maintenance decisions in complex systems."],
+ ["PP-025", "Social Science Research Project", 4, 4, "Social science", ["policy", "data"], ["stats"], "Develop a research question and choose data to investigate it."],
+ ["PP-026", "Academic Writing", 3, 1, "Social science", ["arts"], [], "Develop an argument and connect evidence to claims."],
+ ["PP-027", "Introduction to Digital Business", 4, 2, "Digital business", ["business"], [], "Explore how firms use digital products and distribution channels."],
+ ["PP-028", "Business Process Modeling", 4, 2, "Digital business", ["business", "math"], [], "Represent workflows and locate bottlenecks."],
+ ["PP-029", "Operations Management", 4, 2, "Digital business", ["business", "math"], ["opt"], "Compare decisions about capacity, inventory and resource use."],
+ ["PP-030", "Startups and Venture Creation", 4, 2, "Digital business", ["business"], [], "Test a venture idea and examine its business model."],
+ ["PP-031", "Product Management", 4, 3, "Digital business", ["business", "data"], [], "Prioritize customer problems and define useful product outcomes."],
+ ["PP-032", "Management Accounting and Costs", 4, 4, "Digital business", ["business", "econ"], [], "Compare cost structures and use them in internal decisions."],
+ ["PP-033", "Data Manipulation Essentials", 6, 2, "Data science", ["data", "code"], ["prog"], "Clean, reshape and join datasets for repeatable analyses."],
+ ["PP-034", "Databases", 4, 3, "Data science", ["code", "data"], ["prog"], "Design tables, express relationships and query stored records."],
+ ["PP-035", "Analytic Combinatorics and Algorithms", 4, 3, "Computer science", ["math", "code"], ["calc", "proof"], "Relate counting methods to the running time of algorithms."],
+ ["PP-036", "Formal Languages and Automata", 4, 3, "Computer science", ["code", "math"], ["proof"], "Study formal models of computation and their expressive limits."],
+ ["PP-037", "Advanced Algorithms", 4, 3, "Computer science", ["code", "math"], ["prog", "proof"], "Prove correctness and evaluate the efficiency of algorithmic strategies."],
+ ["PP-038", "Object-Oriented Design", 4, 2, "Software engineering", ["code"], ["prog"], "Structure software using objects, interfaces and responsibilities."],
+ ["PP-039", "Software Development Life Cycle", 4, 3, "Software engineering", ["code", "business"], ["prog"], "Explore how a software release moves from requirements to maintenance."],
+ ["PP-040", "Software Architecture and Design", 4, 4, "Software engineering", ["code"], ["prog"], "Compare approaches to organizing and scaling a codebase."],
+ ["PP-041", "Software Engineering Practices", 4, 4, "Software engineering", ["code"], ["prog"], "Improve reliability through testing and collaborative development."],
+ ["PP-042", "Statistical Modeling", 0, 0, "Stochastics", ["data", "math"], ["stats", "prob"], "Specify models and evaluate whether the data support their assumptions."],
+ ["PP-043", "Probability and Measure", 0, 0, "Stochastics", ["math"], ["analysis", "proof"], "Study random variables, integration and convergence through measure theory."],
+ ["PP-044", "Functional Analysis", 0, 0, "Analysis", ["math"], ["lin", "analysis"], "Investigate vector spaces of functions and continuous operators."],
+ ["PP-045", "Fourier Analysis", 0, 0, "Analysis", ["math", "science"], ["analysis", "calc"], "Decompose functions into frequencies and explore convergence."],
+ ["PP-046", "Dynamical Systems", 0, 0, "Analysis", ["math", "science"], ["diff", "lin"], "Study trajectories and stability in models that evolve in time."],
+ ["PP-047", "Differential Geometry", 0, 0, "Analysis", ["math"], ["multi", "lin"], "Explore curvature and the geometry of surfaces."],
+ ["PP-048", "Groups, Rings and Modules", 0, 0, "Algebra", ["math"], ["lin", "proof"], "Compare algebraic structures and the maps that preserve them."],
+ ["PP-049", "Algebraic Topology", 0, 0, "Algebra", ["math"], ["group", "proof"], "Use algebra to identify spaces with different topological properties."],
+ ["PP-050", "Logic and Set Theory", 0, 0, "Discrete math", ["math", "code"], ["proof"], "Analyze mathematical statements, sets and formal reasoning."],
+ ["PP-051", "Quantum Mechanics", 0, 0, "Physics", ["science", "math"], ["lin", "diff"], "Model physical states with linear operators and wave functions."],
+ ["PP-052", "Statistical Mechanics", 0, 0, "Physics", ["science", "math"], ["prob", "calc"], "Relate the behavior of many particles to macroscopic properties."],
+ ["PP-053", "Classical Mechanics", 0, 0, "Physics", ["science", "math"], ["diff", "calc"], "Model motion from forces and conservation laws."],
+ ["PP-054", "Theory of Computation", 0, 0, "Discrete math", ["code", "math"], ["proof"], "Explore what machines can compute and why some problems are undecidable."]
+];
+const courses=publicRows.map(([id,title,ects,year,track,tags,req,desc])=>({
+  id,title,ects,year,track,tags,req,desc,level:'BA',n:null,grade:'Check Hub',format:track,
+  note:'Suggested background from PeerPick. Check the current syllabus for official requirements.',
+  source:year?'KSE · 2024 study plan':'KSE · 2025 study plan',link:year?source24:source25
+}));
+const byId=Object.fromEntries(courses.map(c=>[c.id,c]));
+const formats={o:'Online',h:'Hybrid',u:'Check Hub',s:'Separate groups'};
