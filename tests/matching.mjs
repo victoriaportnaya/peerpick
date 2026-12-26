@@ -44,7 +44,7 @@ assert(!sessionStorage.getItem(dataKey).includes('MATH100'));
 assert(!sessionStorage.getItem(dataKey).includes('Applied Stochastic Processes'));
 assert(!sessionStorage.getItem(dataKey).includes('example-only'));
 matchClick('instantTopic','code');
-const positive={overall:5,interest:5,difficulty:5,workload:4,usefulness:5};
+const positive={overall:5,interest:5,difficulty:3,workload:3,usefulness:5};
 const negative={overall:1,interest:1,difficulty:1,workload:1,usefulness:1};
 const base=ev(byId.CS200).rank;
 averages.set('CS200',positive);assert.equal(ev(byId.CS200).rank,base+16);
@@ -55,7 +55,12 @@ assert.equal(first(),'ECON200');assert(cards().includes('Peer ratings'));
 assert.equal(ev(byId.ECON200).rating.overall,5);
 const before=ev(byId.ECON200).rank;
 peers.push({topics:['econ'],past:['prob','analysis'],taken:['PP-016'],reviews:{'PP-016':true}});
-assert(ev(byId.ECON200).rank>before);
+assert.equal(ev(byId.ECON200).rank,before); // Unverified files cannot alter recommendations.
+assert(ratingImpact({...positive,workload:5})<ratingImpact(positive));
+assert(ratingImpact({...positive,difficulty:5})<ratingImpact(positive));
+p.difficulty=5;p.workload=5;
+assert(ratingImpact({...positive,workload:5,difficulty:5})>ratingImpact(positive));
+delete p.difficulty;delete p.workload;
 detail('ECON200');assert(modal.innerHTML.includes('Why this course?'));modal.close();
 p.saved.push('CS200');save();startPicks();assert.equal(courses.filter(c=>c.id==='CS200').length,1);
 resetConnection();render();assert(!picks);assert(byId.CS200);assert(!byId.MATH300);assert.deepEqual(p.past,{});
@@ -67,4 +72,55 @@ access.data={history:[],electives:{session:'Future',open:true,courses:[row('ABC1
 startPicks();assert.equal(courses.filter(isCandidate).length,0);assert(!cards().includes('PP-001'));
 resetConnection();render();
 console.log('PASS recommendations, enrollment states, title aliases, interests, ratings, peer votes, privacy, missing permissions, sign-out and reuse.');
+`);
+
+elements.set('#verifiedReview',{dataset:{series:'yes'}});
+elements.set('#rateMessage',{});
+elements.set('#reflection',{value:'Local only'});
+await test(`
+(async function(){
+ const history=[row('SYN401','Course <one>','completed',{year:2024,term:2}),
+ row('SYN402','Course two','passed',{year:2024,term:1}),row('SYN403','Current course','enrolled',{year:2026,term:2})];
+ const permissions=history.slice(0,2).map(x=>({course:x.discipline_code,year:x.year,term:x.term,proof:'secret-for-'+x.discipline_code,mine:null}));
+ const fresh={token:'example-only',expires:Date.now()+60000,data:{history},reviewable:permissions};
+ let saved;
+ requestAPI=async(path,body,signed)=>{
+  if(path==='/v1/redeem')return fresh;
+  if(path==='/v1/ratings')return {verifiedOnly:true,minimum:3,enabled:true,ratings:[]};
+  assert.equal(path,'/v1/review');assert(signed);
+  saved=body;return {mine:body.scores||null};
+ };
+ modal.close();offerReviews(true);assert(!modal.open);
+ window.location={hash:'#hub='+'a'.repeat(43),pathname:'/peerpick/'};
+ window.history={replaceState(){window.location.hash=''}};
+ sessionStorage.setItem(proofName,'example-verifier');
+ assert(await restoreLogin());startPicks();offerReviews(true);
+ assert(modal.open);assert(modal.innerHTML.includes('Rate a past course'));
+ assert.equal((modal.innerHTML.match(/type="radio"/g)||[]).length,20);
+ assert(!modal.innerHTML.includes('checked'));assert(modal.innerHTML.includes('Course &lt;one&gt;'));
+ assert(!modal.innerHTML.includes('secret-for-'));assert(!modal.innerHTML.includes('SYN403'));
+ assert(!rateLink({id:'SYN403',title:'Current course'}).includes('<button'));
+ await feedbackClick('skipReview','SYN401',{});
+ assert(modal.innerHTML.includes('value="SYN402" selected'));
+ modal.querySelector=()=>({value:4});
+ await sendRating('SYN402','save',{});
+ assert(!modal.open);
+ assert.deepEqual(saved.scores,{interest:4,difficulty:4,workload:4,usefulness:4});
+ assert.equal(saved.proof,'secret-for-SYN402');
+ assert(!JSON.stringify(saved).includes('Local only'));
+ const exported=exportData();
+ assert(!JSON.stringify(exported).includes('secret-for-'));assert.deepEqual(exported.myRatings.SYN402,saved.scores);
+ assert.equal(exported.privateNotes.SYN402,'Local only');
+ assert(!await restoreLogin());assert(!modal.open);
+ offerReviews(true);assert(modal.innerHTML.includes('value="SYN401" selected'));
+ reviewDialog('SYN403');assert(!modal.innerHTML.includes('publishRating'));
+ reviewDialog('SYN402');assert.equal((modal.innerHTML.match(/checked/g)||[]).length,4);
+ assert(modal.innerHTML.includes('Remove rating'));
+ await sendRating('SYN402','remove',{});
+ assert.equal(reviewList()[1].mine,null);
+ access.reviewable.forEach(x=>x.mine=positive);modal.close();offerReviews(true);assert(!modal.open);
+ access.reviewable=[];offerReviews(true);assert(!modal.open);assert(!ratingBoard().includes('data-a="rate"'));
+ resetConnection();assert.equal(reviewList().length,0);
+ console.log('PASS new sign-in, eligible courses only, skip, save, privacy, edits, removal and no repeat prompts.');
+})()
 `);

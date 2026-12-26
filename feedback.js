@@ -1,8 +1,8 @@
-// All user-entered text stays in this tab. Rating requests only carry validated numbers and an anonymous editing key.
+// Only verified submissions enter the averages. Per-session review proofs are excluded from downloads.
 const service='https://peerpick-kse.ikucha.chatgpt.site';
 const metrics=[
- ['overall','Overall','Poor','Excellent'],
- ['interest','Interest','Boring','Engaging'],
+ ['overall','Summary','Low','High'],
+ ['interest','Interest','Not engaging','Very engaging'],
  ['difficulty','Difficulty','Easy','Very hard'],
  ['workload','Workload','Light','Heavy'],
  ['usefulness','Usefulness','Low','High']
@@ -13,13 +13,11 @@ let averages=new Map(),reviewStatus='loading',hubConnected=false,contact='',acce
 let lastLoad=0;
 const inHub=()=>!!access?.token&&access.expires>Date.now();
 const rateId=c=>knownTitle.get(canonical(c.title))?.id||c.id;
-const scoreOf=c=>averages.get(rateId(c))||averages.get(c.id);
+const scoreOf=c=>averages.get(c.id.toUpperCase())||averages.get(rateId(c));
 const ownerKey=code=>'peerpick.edit.v1.'+code;
-function readEditingKey(id,create=false){
+function readEditingKey(id){
  try{
-  const name=ownerKey(id);let key=localStorage.getItem(name);
-  if(!key&&create){key=newKey();localStorage.setItem(name,key)}
-  return key;
+  return localStorage.getItem(ownerKey(id));
  }catch{return null}
 }
 async function requestAPI(path,body,withLogin=false){
@@ -35,89 +33,12 @@ async function loadRatings(){
  try{
   const data=await requestAPI('/v1/ratings');
   if(seq!==lastLoad)return;
+  if(data.verifiedOnly!==true||data.minimum<3)throw Error('Verified ratings unavailable.');
   averages=new Map(data.ratings.filter(o=>o&&codeOK(o.course)&&metrics.every(([k])=>Number.isFinite(o[k])&&o[k]>=1&&o[k]<=5)).map(o=>[o.course,o]));
   reviewStatus='ready';hubConnected=data.enabled===true;contact=data.contact||'';
  }catch{if(seq===lastLoad){reviewStatus='offline';averages=new Map()}}
  if(seq===lastLoad)render()
 }
-function rateLink(c){
- const row=scoreOf(c);
- return '<button class="rateLink" data-a="rate" data-k="'+c.id+'" aria-label="Rate '+c.title+'">'+ic('star',16,!!row)+(row?row.overall.toFixed(1)+' / 5':'Rate course')+'</button>';
-}
-function summaryBox(c){
- const r=scoreOf(c);
- const content=r?'<div class="scaleBars">'+metrics.map(([key,label])=>'<div><span>'+label+'</span><i><b style="width:'+20*r[key]+'%"></b></i><strong>'+r[key].toFixed(1)+'</strong></div>').join('')+'</div>':'<p class="hint">'+(reviewStatus==='offline'?'The ratings service is unavailable. Retry in Peer reviews.':reviewStatus==='loading'?'Checking ratings…':'Averages appear after three independent rating keys. No individual responses are shown.')+'</p>';
- return '<div class="summaryBox"><div class="row"><strong>Course ratings</strong>'+rateLink(c)+'</div>'+content+(r?'<small>Out of 5. Higher difficulty and workload mean harder and heavier.</small>':'')+'</div>'
-}
-function ratingBoard(){
- const rated=courses.filter(c=>scoreOf(c)).sort((a,b)=>scoreOf(b).overall-scoreOf(a).overall);
- const edited=courses.filter(c=>readEditingKey(rateId(c))||state.myRatings?.[rateId(c)]||state.reflections?.[rateId(c)]);
- return '<section class="panel ratingsPanel"><div class="row"><h2>Anonymous course ratings</h2><button class="text" data-a="reloadRatings">Refresh</button></div><p>A course shows only averages after three ratings. Guest ratings are tied to this browser and are not verified by KSE. Notes stay in your tab.</p><button class="primary" data-a="rate">'+ic('star',18)+'Write a review</button>'+(reviewStatus==='offline'?'<p role="status">Ratings are unavailable. You can still write a private note.</p>':reviewStatus==='loading'?'<p>Loading ratings…</p>':rated.length?'<h4>Rated courses</h4>'+rated.map(c=>'<div class="line"><button data-a="detail" class="text" data-k="'+c.id+'">'+c.title+'</button>'+rateLink(c)+'</div>').join(''):'<p class="hint">No published averages yet.</p>')+(edited.length?'<h4>Your reviews on this device</h4>'+edited.map(c=>'<div class="line"><span>'+c.title+'</span><button class="text" data-a="rate" data-k="'+c.id+'">Manage</button></div>').join(''):'')+'</section>';
-}
-let revision=0;
-async function reviewDialog(id=''){
- const version=++revision;
- const c=byId[id];
- const choose='<label class="select add"><select id="rateWhich" aria-label="Course to rate">'+courseOptions(id)+'</select>'+ic('down')+'</label>';
- if(!c)return show('Write a review','<p>Choose a course you have taken.</p>'+choose);
- const key=rateId(c),editing=readEditingKey(key),useAccount=!editing&&inHub();
- let old=state.myRatings?.[key],problem='';
- if(editing||useAccount){
-  show('Your course review','<p>Checking your previous rating…</p>');
-  const element=$('#modalTitle');
-  try{
-   const reply=await requestAPI('/v1/review',{course:key,action:'read',key:editing||undefined},useAccount);
-   old=reply.mine;
-   if(!old)delete state.myRatings?.[key];else(state.myRatings??={})[key]=old;
-   save();
-  }catch{problem='Could not check your previous rating. Retry before publishing.'}
-  if(!modal.open||revision!==version||element!==$('#modalTitle'))return;
- }
- const scores=metrics.map(([k,n,l,r])=>'<fieldset class="scale"><legend>'+n+'</legend><div>'+[1,2,3,4,5].map(v=>'<label><input type="radio" name="'+k+'" value="'+v+'" '+(old?.[k]===v?'checked':'')+'><span>'+v+'</span></label>').join('')+'</div><div class="scaleHint"><small>'+l+'</small><small>'+r+'</small></div></fieldset>').join('');
- show(old?'Edit your review':'Write a review',choose+'<p class="fine">Only numeric averages become public after three ratings. '+(useAccount?'Your Hub account can update one rating per course.':'Keep this browser’s site data to edit or remove your anonymous rating.')+'</p><div id="scoreForm">'+scores+'</div><label class="privateNote"><b>Private note</b> · this tab only<textarea rows="3" maxlength="1600" id="reflection" placeholder="What would you tell yourself before taking this course?">'+escapeText(state.reflections?.[key]||'')+'</textarea></label><div class="checks"><label><input type="checkbox" id="attended">I took this course and agree to share only my five scores for the course averages.</label></div><p class="warn" role="status" id="rateMessage">'+escapeText(problem)+'</p>',
- (old?'<button class="text danger" data-a="removeRating" data-k="'+id+'">Remove rating</button>':'')+'<button class="secondary" data-a="keepNote" data-k="'+id+'">Save note</button><button class="primary" data-a="publishRating" data-k="'+id+'" '+(problem?'disabled':'')+'>'+(old?'Update scores':'Submit scores')+'</button>');
- $('#scoreForm').dataset.member=useAccount?'yes':'no'
-}
-function rememberNote(id){
- const value=$('#reflection').value.trim(),key=rateId(byId[id]);
- if(value)(state.reflections??={})[key]=value;
- else delete state.reflections?.[key];
- save();
-}
-function ratingMessage(value){const t=$('#rateMessage');if(t){t.textContent=value;t.scrollIntoView({block:'nearest'})}}
-async function sendRating(id,action,button){
- const course=rateId(byId[id]),member=$('#scoreForm').dataset.member==='yes';
- const scores={};
- if(action==='save'){
-  for(const [k,title] of metrics){
-   const v=modal.querySelector('input[name="'+k+'"]:checked');
-   if(!v){ratingMessage('Choose a score for '+title.toLowerCase()+'.');modal.querySelector('input[name="'+k+'"]').focus();return}
-   scores[k]=+v.value;
-  }
-  if(!$('#attended').checked)return ratingMessage('Confirm you took this course and consent to sharing the scores.');
- }
- if(member&&!inHub())return ratingMessage('Your sign-in expired. Sign in again to edit your rating.');
- const key=member?undefined:readEditingKey(course,action==='save');
- if(!member&&!key)return ratingMessage('Local storage is unavailable. Enable it to manage your anonymous rating.');
- button.disabled=true;
- const original=$('#rateMessage');
- try{
-  const out=await requestAPI('/v1/review',{action,course,key,scores:action==='save'?scores:undefined},member);
-  if(action==='save'){
-   (state.myRatings??={})[course]=out.mine;
-   if(original===$('#rateMessage'))rememberNote(id)
-  }else{
-   delete state.myRatings?.[course];
-   if(!member)try{localStorage.removeItem(ownerKey(course))}catch{}
-  }
-  save();if(original===$('#rateMessage'))modal.close();render();
-  msg(action==='save'?'Scores saved. Your note stays private.':'Rating removed. Your private note is unchanged.');
-  await loadRatings()
- }catch(error){
-  if(original===$('#rateMessage'))ratingMessage(error.message?.startsWith('This course')?error.message:'Could not confirm the change. Check your connection and reopen the review to retry.');
- }finally{button.disabled=false}
-}
-
 const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';
 function resetConnection(){
  access=null;endPicks();
@@ -128,7 +49,7 @@ function showConnection(reconnect=false){
  const selected=new Set(['courses','program','electives',...(reconnect?arr(access?.data?.scopes):[])]);
  const fields=[['courses','My courses','Identify familiar subjects and courses already taken.'],['program','Program','Suggest the appropriate degree level.'],['study_plan','Study plan & minors','See program requirements.'],['electives','Elective round','Import current offerings, choices and waiting lists.'],['schedule','Timetable','Download your classes for one week and term dates.']];
  const consent='<p>PeerPick is an independent project by <a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?'For deletion or support, contact '+escapeText(contact)+'.':'')+'</p><p class="outcome">After sign-in, KSE Hub returns you to <b>victoriaportnaya.github.io</b>. The PeerPick server at <b>peerpick-kse.ikucha.chatgpt.site</b> exchanges the one-time code and processes the records you select.</p><details><summary>How PeerPick handles your data</summary><p>Hub shares basic profile data to verify student status. PeerPick discards names and emails. A course-specific identifier allows one editable rating per student. You can delete ratings in Peer reviews.</p><p>Sign-in and selected records stay in this tab for up to one hour. A single-use encrypted transfer expires after two minutes. Applied profile fields stay in this tab until cleared.</p></details>';
- const status=reviewStatus==='loading'?'Checking the server…':reviewStatus==='offline'?'Could not reach PeerPick. Try again later.':'Automatic import is waiting for the KSE app credentials. You can still use files, rate courses and export your data.';
+ const status=reviewStatus==='loading'?'Checking the server…':reviewStatus==='offline'?'Could not reach PeerPick. Try again later.':'Automatic import is waiting for the KSE app credentials. You can still use files and export your data.';
  show('KSE Hub',hubConnected?consent+'<p class="fine"><b>Get matches automatically after sign-in.</b> Courses, program and electives are selected for recommendations. Uncheck any option to skip it. Grades are excluded.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'" '+(selected.has(key)?'checked':'')+'><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><label id="weekKse" '+(selected.has('schedule')?'':'hidden')+'>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button>':'<button class="primary" data-a="exports">Export my data</button>'));
  if(hubConnected)modal.querySelector('[data-permission="schedule"]').onchange=e=>$('#weekKse').hidden=!e.target.checked;
 }
@@ -169,7 +90,7 @@ async function restoreLogin(){
    const reasons={failed:'Hub could not finish the import. Sign in again to retry.',declined:'Hub sign-in was declined.',ineligible:'A KSE student record is required.',busy:'Hub is busy. Please wait before trying again.',unavailable:'KSE login is not configured yet.'};
    show('KSE Hub','<p>'+escapeText(reasons[ticket]||'This sign-in expired or was interrupted.')+'</p>');return;
   }
-  access=await requestAPI('/v1/redeem',{ticket,verifier});sessionStorage.setItem(authRecord,JSON.stringify(access));expireAccess()
+  access=await requestAPI('/v1/redeem',{ticket,verifier});sessionStorage.setItem(authRecord,JSON.stringify(access));expireAccess();return true
  }catch{msg('The import could not be completed. Retry in KSE Hub.')}
 }
 function importPreview(){
@@ -193,12 +114,12 @@ function useHubRecords(){
  save();order='smart';go('discover');msg('Your background is saved in this tab.');
 }
 function exportData(){
- const d={version:1,exportedAt:new Date().toISOString(),profile:{topics:p.topics,level:p.level,subjects:p.past,taken:p.taken,shortlist:p.saved,comparison:p.vs,retake:p.reviews},courseList:courses.filter(c=>!c.track||[...p.saved,...p.taken,...p.vs].includes(c.id)).map(c=>({discipline_code:c.id,title:c.title,ects:c.ects,level:c.level,tags:c.tags})),preparation:state.notes||{},myRatings:state.myRatings||{},privateNotes:state.reflections||{}};
+ const d={version:1,exportedAt:new Date().toISOString(),profile:{topics:p.topics,level:p.level,difficulty:p.difficulty??3,workload:p.workload??3,subjects:p.past,taken:p.taken,shortlist:p.saved,comparison:p.vs,retake:p.reviews},courseList:courses.filter(c=>!c.track||[...p.saved,...p.taken,...p.vs].includes(c.id)).map(c=>({discipline_code:c.id,title:c.title,ects:c.ects,level:c.level,tags:c.tags})),preparation:state.notes||{},myRatings:myReviewEntries(),privateNotes:state.reflections||{}};
  if(inHub())d.hub=access.data;
  return d;
 }
 function exportCSV(d){
- const rows=[['Section','Course or topic','Title','Value','ECTS','Overall','Interest','Difficulty','Workload','Usefulness','Private note']];
+ const rows=[['Section','Course or topic','Title','Value','ECTS','Summary','Interest','Difficulty','Workload','Usefulness','Private note']];
  const row=(type,key,title,value,ects)=>rows.push([type,key,title,value,ects]);
  for(const [id,g] of Object.entries(d.profile.subjects))row('Background',id,skills[id],g);
  for(const t of d.profile.topics)row('Interest',t,subjects[t]);
@@ -207,7 +128,7 @@ function exportCSV(d){
  for(const [id,val] of Object.entries(d.profile.retake))row('Retake',id,byId[id]?.title,val?'Yes':'No');
  for(const c of d.courseList)row('Catalog',c.discipline_code,c.title,c.level,c.ects);
  for(const [id,t] of Object.entries(d.preparation))row('Preparation',id,byId[id]?.title,t.map(x=>skills[x]).join(', '));
- for(const id of new Set([...Object.keys(d.myRatings),...Object.keys(d.privateNotes)]))rows.push(['My review',id,byId[id]?.title,'','',...metrics.map(([k])=>d.myRatings[id]?.[k]),d.privateNotes[id]]);
+ for(const id of new Set([...Object.keys(d.myRatings),...Object.keys(d.privateNotes)]))rows.push(['My review',id,byId[id]?.title,'','','',...dimensions.map(([k])=>d.myRatings[id]?.[k]),d.privateNotes[id]]);
  if(d.hub){
   for(const [name,records] of Object.entries(d.hub)){
    if(name==='electives'){for(const course of arr(records?.courses))row('Hub electives',course.discipline_code,course.title,course.selection,course.ects);continue}
@@ -228,9 +149,12 @@ function downloadData(csv){
 }
 async function feedbackClick(a,k,btn){
  if(a==='rate')return reviewDialog(k);
+ if(a==='rateNext')return offerReviews(true);
+ if(a==='deleteLegacy')return deleteLegacy(k);
+ if(a==='skipReview'){skippedReviews.add(k);return offerReviews()}
  if(a==='keepNote'){rememberNote(k);modal.close();render();msg('Private note saved in this tab')}
  if(a==='publishRating')await sendRating(k,'save',btn);
- if(a==='removeRating')show('Remove this rating?','<p>Your five scores will stop contributing to the public averages. Your note stays in this tab.</p><div id="scoreForm" data-member="'+($('#scoreForm').dataset.member)+'"></div><p id="rateMessage" role="status"></p>','<button class="secondary" data-a="rate" data-k="'+k+'">Cancel</button><button class="primary" data-a="confirmRemove" data-k="'+k+'">Remove rating</button>');
+ if(a==='removeRating')show('Remove this rating?','<p>Your four scores will stop contributing to the averages. Your private note will stay in this tab.</p><p id="rateMessage" role="status"></p>','<button class="secondary" data-a="rate" data-k="'+k+'">Cancel</button><button class="primary" data-a="confirmRemove" data-k="'+k+'">Remove rating</button>');
  if(a==='confirmRemove')await sendRating(k,'remove',btn);
  if(a==='asCSV'||a==='asJSON')downloadData(a==='asCSV');
  if(a==='exports')exportModal();

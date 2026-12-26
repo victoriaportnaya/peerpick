@@ -157,15 +157,16 @@ function historyFit(c){
 }
 function ratingImpact(r){
  if(!r)return 0;
- const value=.45*r.overall+.3*r.interest+.25*r.usefulness;
- return Number.isFinite(value)?Math.max(-16,Math.min(16,(value-3)*8)):0;
+ const fit=(target,actual)=>target===0?0:Math.max(-2,2-2*Math.abs((target??3)-actual));
+ const score=.4*(r.interest-3)+.4*(r.usefulness-3)+.1*fit(p.difficulty,r.difficulty)+.1*fit(p.workload,r.workload);
+ return Number.isFinite(score)?Math.max(-16,Math.min(16,score*8)):0;
 }
 function evaluateCourse(c){
  const e=evidence(c,matchingProfile(),peers),history=historyFit(c),rating=scoreOf(c);
  const interest=e.hits.length?36+4*Math.min(1,e.hits.length-1):0;
  const prep=20*e.prep/100;
  const community=ratingImpact(rating);
- const rank=interest+prep+24*history.strength+community+12*e.similarityVote;
+ const rank=interest+prep+24*history.strength+community;
  return {...e,history,rating,community,rank};
 }
 
@@ -180,8 +181,7 @@ function reasons(c,e,full=false){
   const topic=subjects[e.history.tag],n=e.history.examples.length;
   add('book',full?'Related '+topic+' courses in your history include '+escapeText(e.history.examples.slice(0,2).join(' and '))+'.':n+' related '+topic+' course'+(n===1?'':'s')+' in your history');
  }
- if(e.rating)add('star','Peer ratings · '+e.rating.overall.toFixed(1)+'/5 overall'+(full?' · '+e.rating.interest.toFixed(1)+' for interest · '+e.rating.usefulness.toFixed(1)+' for usefulness':''));
- if(e.n)add('peers',e.yes+' of '+e.n+' similar peers would retake');
+ if(e.rating)add('star','Peer ratings · '+e.rating.overall.toFixed(1)+'/5 summary'+(full?' · '+e.rating.interest.toFixed(1)+' for interest · '+e.rating.usefulness.toFixed(1)+' for usefulness':''));
  if(!lines.length)add('discover','Explore a new subject');
  return '<div class="matchReasons">'+lines.join('')+'</div>';
 }
@@ -201,6 +201,8 @@ function matchHeader(home){
  const n=pool.filter(c=>scoreOf(c)).length;
  let ratings=reviewStatus==='loading'?'Loading peer ratings…':reviewStatus==='offline'?'Ratings offline':n?n+' courses with ratings':'No public ratings yet';
  const action=needsGrant?'<button class="text" data-a="reconnect">Update Hub access</button>':'';
+ const available=reviewList(),waiting=available.filter(x=>!x.mine).length;
+ const reviewsLink=waiting?'<button class="text" data-a="rateNext">Rate past courses · '+waiting+'</button>':'<button class="text" data-a="peers">'+(available.length?'Your ratings':'Review eligibility')+'</button>';
  const switcher=h.fromRound||state.items?.length?'<button class="text" data-a="roundView">'+(roundView?'Full catalog':'Back to matches')+'</button>':'';
  const failed=h.missing.filter(k=>['courses','history','program','electives'].includes(k));
  const partial=failed.length?'<p class="hint">Unavailable in this import · '+failed.map(escapeText).join(', ')+'</p>':'';
@@ -208,7 +210,7 @@ function matchHeader(home){
  panel.innerHTML='<div class="matchHeading"><div><div class="matchSource"><span class="hubDot"></span>KSE Hub · '+source+'<span class="roundStatus '+(h.active?'currentRound':'')+'">'+status+'</span></div>'+
  '<h1>'+(roundView?'Your elective matches':'Course catalog')+'</h1><p>'+data+info+'</p></div><div class="matchTools"><button class="secondary" data-a="connectKse">'+ic('person')+'My KSE data</button><button class="text" data-a="exports">Export my data</button></div></div>'+
  '<div class="interestRow"><b>'+(p.topics.length?'Your interests':'Add interests')+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjects[k]+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+'All interests'+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
- '<div class="matchLinks"><button class="text" data-a="explainMatch">'+ic('info',16)+'How matching works</button><span>'+ratings+'</span>'+action+switcher+'</div>'+partial+warning;
+ '<div class="matchLinks"><button class="text" data-a="explainMatch">'+ic('info',16)+'How matching works</button><span>'+ratings+'</span>'+reviewsLink+action+switcher+'</div>'+partial+warning;
 }
 function explainMatch(){
  if(!picks)return;
@@ -221,7 +223,7 @@ function explainMatch(){
  '<button class="secondary" data-a="connectKse">My KSE data</button><button class="primary" data-a="profile">Edit interests</button>');
 }
 function rankingHelp(){
- return '<h4>What affects the order</h4><p>Your selected interests add up to 40 points. Related courses in your history add up to 24, and coverage of suggested preparation adds up to 20. More courses in the same area give progressively smaller boosts.</p><h4>Peer feedback</h4><p>Public averages appear after at least three ratings. Overall quality, interest and usefulness move a course up or down by up to 16 points. Difficulty and workload are shown separately. Courses without public ratings receive no adjustment.</p><p>Optional review files from similar students can move a course up or down by up to 12 points. A shared interest or subject contributes to the comparison. The minimum overlap is 20%.</p>';
+ return '<h4>What affects the order</h4><p>Your selected interests add up to 40 points. Related courses in your history add up to 24, and coverage of suggested preparation adds up to 20. More courses in the same area give progressively smaller boosts.</p><h4>Peer feedback</h4><p>Public averages appear after at least three verified students respond. Ratings adjust the result by up to 16 points. Interest and usefulness each contribute 40%. Difficulty and workload each contribute 10% according to your preferences. Both default to Balanced and can be changed in My profile. Courses without ratings receive no adjustment. Private files are for comparison only.</p>';
 }
 function matchClick(a,k){
  if(!picks)return;

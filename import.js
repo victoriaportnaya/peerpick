@@ -70,7 +70,7 @@ function hubHeader(home){
  if(picks){el.hidden=true;return}
  if(!el.hidden)el.innerHTML='<div class="line"><span>'+state.items.length+' courses imported</span><button data-a="toggleList" class="text">'+(state.onlyMine?'Include public catalog':'Imported courses only')+'</button></div>';
 }
-function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Public reviews send only a course code, five scores and a random editing key, or your signed-in session. The server saves one pseudonymous entry per course until you remove it. It returns averages after three entries. No text is published. Guest editing keys remain in this browser across visits. Remove scores before clearing browser storage.</p><p>Once you sign in, your shared Hub records are used automatically to rank electives. The matching runs in this tab. Signing out removes the automatic match context. Your chosen interests, courses you save and data you explicitly apply stay until cleared. GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
+function privacy(){show('Your data','<p>This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only selected topics from pasted syllabi are saved. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Students rate four dimensions from 1 to 5. PeerPick checks each course against your KSE record. A separate pseudonymous identifier per course allows one editable rating. Only averages from at least three verified students are public. No personal names, grades or notes are published. Remove your ratings in Peer reviews.</p><p>Once you sign in, your shared Hub records are used automatically to rank electives. The matching runs in this tab. Signing out removes the automatic match context. Your chosen interests, courses you save and data you explicitly apply stay until cleared. GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
 async function hubClick(a,k,btn){
  if(a==='hub')openImport();
  if(a==='grades'){draft=structuredClone(p);profile('import')}
@@ -105,8 +105,8 @@ if(returningToHub){
  $('#matchPanel').innerHTML='<p role="status">Preparing your elective matches…</p>';
 }else render();
 if(typeof window.location!=="undefined"){
- restoreLogin().then(()=>{
-  if(inHub())startPicks();else if(returningToHub)render();
+ restoreLogin().then(fresh=>{
+  if(inHub()){startPicks();if(fresh)offerReviews(true)}else if(returningToHub)render();
   return loadRatings();
  }).catch(()=>{endPicks();render();msg('The course list could not be prepared. Check My KSE data.');});
 }
