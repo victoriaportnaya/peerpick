@@ -118,17 +118,17 @@ async function sendRating(id,action,button){
  }finally{button.disabled=false}
 }
 
-const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof';
+const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';
 function resetConnection(){
  access=null;
- try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(proofName)}catch{}
+ try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName)}catch{}
 }
 function showConnection(){
  if(inHub())return importPreview();
  const fields=[['courses','My courses','Identify familiar subjects and courses already taken.'],['program','Program','Suggest the appropriate degree level.'],['study_plan','Study plan & minors','See program requirements.'],['electives','Elective round','Import current offerings, choices and waiting lists.'],['schedule','Timetable','Download your classes for one week and term dates.']];
- const consent='<p>PeerPick is an independent project by <a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?'For deletion or support, contact '+escapeText(contact)+'.':'')+'</p><p>Hub shares basic profile data to verify student status. PeerPick discards names and emails. A course-specific identifier allows one editable score per signed-in student. Sign-in and selected records stay in this tab for up to one hour. A single-use encrypted transfer expires after two minutes. Applied profile fields stay in this tab until cleared. You can delete your ratings from Peer reviews.</p>';
+ const consent='<p>PeerPick is an independent project by <a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?'For deletion or support, contact '+escapeText(contact)+'.':'')+'</p><p class="outcome">After sign-in, KSE Hub returns you to <b>victoriaportnaya.github.io</b>. The PeerPick server at <b>peerpick-kse.ikucha.chatgpt.site</b> exchanges the one-time code and processes the records you select.</p><details><summary>How PeerPick handles your data</summary><p>Hub shares basic profile data to verify student status. PeerPick discards names and emails. A course-specific identifier allows one editable rating per student. You can delete ratings in Peer reviews.</p><p>Sign-in and selected records stay in this tab for up to one hour. A single-use encrypted transfer expires after two minutes. Applied profile fields stay in this tab until cleared.</p></details>';
  const status=reviewStatus==='loading'?'Checking the server…':reviewStatus==='offline'?'Could not reach PeerPick. Try again later.':'Automatic import is waiting for the KSE app credentials. You can still use files, rate courses and export your data.';
- show('KSE Hub',hubConnected?consent+'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button><p class="fine">Choose additional data below. Grades are not included in these permissions.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'"><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><label id="weekKse" hidden>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button><button class="primary" data-a="exports">Export my data</button>');
+ show('KSE Hub',hubConnected?consent+'<p class="fine"><b>Choose what to import before signing in.</b> All boxes are optional. These permissions exclude grades.</p><div class="checks">'+fields.map(([key,title,desc])=>'<label><input type="checkbox" data-permission="'+key+'"><span><b>'+title+'</b><br><small>'+desc+'</small></span></label>').join('')+'</div><label id="weekKse" hidden>Week starting <input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label><p id="authInfo" role="status"></p>':'<p class="outcome">'+status+'</p><p>Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">Open KSE Hub</a>','<button class="secondary" data-a="hub">Import from file</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">Login with KSE Hub</button>':'<button class="primary" data-a="exports">Export my data</button>'));
  if(hubConnected)modal.querySelector('[data-permission="schedule"]').onchange=e=>$('#weekKse').hidden=!e.target.checked;
 }
 async function login(){
@@ -136,12 +136,25 @@ async function login(){
  const scopes=[...modal.querySelectorAll('[data-permission]:checked')].map(x=>x.dataset.permission);
  const start=$('#weekFrom').value;
  if(scopes.includes('schedule')&&!start){$('#authInfo').textContent='Choose a date.';return}
+ const button=modal.querySelector('[data-a="startKse"]'),hint=$('#authInfo');
+ if(button.disabled)return;
+ button.disabled=true;hint.textContent='Opening KSE Hub…';
  try{
-  const verifier=newKey();sessionStorage.setItem(proofName,verifier);
+  const verifier=newKey();
   const proof=enc64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-  const q=new URLSearchParams({scope:scopes.join(' '),proof,week:scopes.includes('schedule')?start:''});
-  window.location.assign(service+'/hub/start?'+q)
- }catch{$('#authInfo').textContent='Session storage must be available to complete sign-in.'}
+  const {authorize}=await requestAPI('/v1/login',{scope:scopes.join(' '),proof,week:scopes.includes('schedule')?start:''});
+  if(!button.isConnected||!modal.open)return;
+  const auth=new URL(authorize),state=auth.searchParams.get('state');
+  if(auth.origin!=='https://api.kse.today'||auth.pathname!=='/apps/oauth/authorize'||
+     auth.searchParams.get('redirect_uri')!=='https://victoriaportnaya.github.io/peerpick/kse.html'||
+     auth.searchParams.get('code_challenge_method')!=='S256'||!/^[\w-]{43}$/.test(state||''))throw Error('Invalid sign-in response');
+  sessionStorage.setItem(proofName,verifier);
+  sessionStorage.setItem(stateName,state);
+  window.location.assign(auth.href);
+ }catch{
+  hint.textContent='Could not open KSE Hub. Check your connection and allow session storage, then try again.';
+  button.disabled=false;
+ }
 }
 async function restoreLogin(){
  try{
@@ -150,9 +163,9 @@ async function restoreLogin(){
   if(!window.location.hash.startsWith('#hub='))return;
   const ticket=window.location.hash.slice(5);
   window.history.replaceState({},'',window.location.pathname);
-  const verifier=sessionStorage.getItem(proofName);sessionStorage.removeItem(proofName);
+  const verifier=sessionStorage.getItem(proofName);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName);
   if(!/^[\w-]{43}$/.test(ticket)||!verifier){
-   const reasons={declined:'Hub sign-in was declined.',ineligible:'A KSE student record is required.',busy:'Hub is busy. Please wait before trying again.',unavailable:'KSE login is not configured yet.'};
+   const reasons={failed:'Hub could not finish the import. Sign in again to retry.',declined:'Hub sign-in was declined.',ineligible:'A KSE student record is required.',busy:'Hub is busy. Please wait before trying again.',unavailable:'KSE login is not configured yet.'};
    show('KSE Hub','<p>'+escapeText(reasons[ticket]||'This sign-in expired or was interrupted.')+'</p>');return;
   }
   access=await requestAPI('/v1/redeem',{ticket,verifier});sessionStorage.setItem(authRecord,JSON.stringify(access));expireAccess();importPreview()

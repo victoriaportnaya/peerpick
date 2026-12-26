@@ -31,4 +31,4 @@ Deploy the root of the main branch to GitHub Pages. Only static, public files be
 
 **Export my data** creates a JSON or CSV file on the device. Files may include private notes and academic records. Exports omit session credentials, editing keys and files received from other students.
 
-The server at `peerpick-kse.ikucha.chatgpt.site` provides the ratings API and the optional OAuth flow. The site shows the KSE sign-in option only after server configuration. Never commit application credentials.
+KSE Hub launches `https://victoriaportnaya.github.io/peerpick/` and returns sign-ins to `https://victoriaportnaya.github.io/peerpick/kse.html`. This page removes the query string, checks the sign-in state in the original tab and posts the one-time code to the PeerPick server at `peerpick-kse.ikucha.chatgpt.site`. That server checks the pending request and exchanges the code using PKCE S256. The Hub client secret, PKCE verifier and Hub tokens stay on the server. The app receives a single-use import ticket tied to the same tab. Never commit credentials or log callback URLs.
