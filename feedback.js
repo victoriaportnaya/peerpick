@@ -41,6 +41,7 @@ async function loadRatings(){
 }
 const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';
 function resetConnection(){
+ forgetGoal();
  clearSimilar();access=null;endPicks();
  try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(topicFlag);sessionStorage.removeItem(inferFlag);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName)}catch{}
 }

@@ -42,7 +42,7 @@ function msg(t){$('#toast').textContent=t;$('#toast').classList.add('visible');c
 const option=(dict,value)=>Object.entries(dict).map(([k,v])=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+v+'</option>').join('');
 function select(key,name,options,value,icon){return '<label class="select '+(value&&key!=='order'&&key!=='level'?'active':'')+'">'+(icon?ic(icon):'')+'<select aria-label="'+name+'" id="'+key+'">'+option(options,value)+'</select>'+ic('down',16)+'</label>'}
 function toggle(a,k){if(a.includes(k))a.splice(a.indexOf(k),1);else a.push(k)}
-const personalized=()=>!!picks||p.topics.length||Object.keys(p.past).length||p.taken.length;
+const personalized=()=>hasGoal()||!!picks||p.topics.length||Object.keys(p.past).length||p.taken.length;
 function mask(c){return c.tags[0]}
 const tile=c=>'<span class="tile '+mask(c)+'">'+ic(mask(c),26)+'</span>';
 function book(c){const on=p.saved.includes(c.id);return '<button aria-pressed="'+on+'" class="book '+(on?'on':'')+'" aria-label="'+(on?'Unsave ':'Save ')+c.title+'" data-a="save" data-k="'+c.id+'">'+ic('bookmark',21,on)+'</button>'}
@@ -62,9 +62,9 @@ function facts(c){
  return '<div class="facts">'+items.map(([icon,s])=>'<span>'+ic(icon,16)+s+'</span>').join('')+'</div>'
 }
 function card(c,pos){
- const showFit=section==='discover'&&!!picks;
+ const showFit=section==='discover'&&(!!picks||hasGoal());
  const label=showFit?'':badge(c),vs=p.vs.includes(c.id);
- const top=showFit&&isPicks()&&order==='smart'&&pos<3&&ev(c).rank>0;
+ const top=showFit&&(hasGoal()?ev(c).goal?.relevant:isPicks())&&order==='smart'&&pos<3&&ev(c).rank>0;
  const note=showFit?reasons(c,ev(c)):'';
  const marker=top?'<span class="rankLabel">'+ic('magic',13)+'Top '+(pos+1)+'</span>':'';
  return '<article class="card'+(top?' leadPick':'')+'"><div class="row">'+tile(c)+'<div class="coursecode">'+(c.track||c.id)+'<span>'+subjects[mask(c)]+'</span></div>'+marker+book(c)+'</div><h3><button class="open" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3>'+facts(c)+note+(label?'<div class="badge">'+label+'</div>':'')+'<div class="cardFoot">'+rateLink(c)+'<button class="vs '+(vs?'on':'')+'" data-a="vs" data-k="'+c.id+'" aria-pressed="'+vs+'" aria-label="Compare '+c.title+'"><span class="box">'+(vs?ic('check',14):'')+'</span>Compare</button></div></article>'
@@ -78,10 +78,10 @@ function render(){
  $('#connectButton').textContent=inHub()?'My KSE data':hubConnected?'Login with KSE Hub':'KSE Hub';
  $('#nav').innerHTML=[['discover','Discover','discover'],['saved','Saved','bookmark'],['compare','Compare','compare'],['peers','Peer reviews','peers']].map(([s,title,k])=>'<button data-a="'+s+'" class="'+(section===s?'current':'')+'">'+ic(k,18)+title+(s==='saved'&&p.saved.length?'<small>'+p.saved.length+'</small>':'')+'</button>').join('');
  $('#hero').hidden=!isHome||!!picks;matchHeader(isHome);
- $('#finder').hidden=!(isHome||short);
+ $('#finder').hidden=!(isHome||short);paintGoal();
  $('#pageTitle').innerHTML=isHome?'':'<h1>'+({saved:'Saved courses',compare:'Compare courses',peers:'Peer reviews'}[section])+'</h1>';
  $('#tune').innerHTML=ic('magic',20)+(personalized()?'Edit my matches':'Personalize matches');
- $('#intro').textContent=personalized()?'Your profile includes '+p.topics.length+' interest areas, '+Object.keys(p.past).length+' background subjects and '+peers.length+' peer profiles.':'Compare courses by interest, preparation and feedback from classmates.';
+ $('#intro').textContent=hasGoal()?'Explore your goal in the public study plans. Sign in to see electives from your KSE round.':personalized()?'Your profile includes '+p.topics.length+' interest areas, '+Object.keys(p.past).length+' background subjects and '+peers.length+' peer profiles.':'Compare courses by interest, preparation and feedback from classmates.';
  $('#tray').innerHTML=p.vs.length&&(isHome||short)?'<div class="tray">'+ic('compare')+p.vs.length+' of 3 selected<button data-a="compare" class="primary">Compare</button><button class="icon" aria-label="Clear comparison" data-a="unvs">'+ic('cross')+'</button></div>':'';
  $('#special').innerHTML='';hubHeader(isHome);
  if(isHome||short){controls();results()}else if(section==='compare')compareView();else {peerView()}
@@ -92,6 +92,7 @@ function results(){
    (!term||(c.title+' '+c.id+' '+c.format+' '+c.tags.map(t=>subjects[t]).join(' ')).toLowerCase().includes(term))&&
    (f.level==='all'||f.level===c.level)&&(!f.topic||c.tags.includes(f.topic))&&(!f.credits||c.ects===+f.credits)&&(!f.format||f.format===c.format)&&(!f.grade||c.grade===f.grade)&&(!f.reviewed||c.source)&&(!f.fit||(c.req.length&&!ev(c).missing.length)));
  const stats=new Map(list.map(c=>[c,ev(c)]));
+ if(hasGoal())list=list.filter(c=>!stats.get(c).goal.disallowed&&(!goalOnly||stats.get(c).goal.relevant));
  if(order==='smart'&&(personalized()||averages.size))list.sort((a,b)=>stats.get(b).rank-stats.get(a).rank||(picks?a.title.localeCompare(b.title):0));
  if(order==='overall')list.sort((a,b)=>(scoreOf(b)?.overall||0)-(scoreOf(a)?.overall||0));
  if(order==='interest')list.sort((a,b)=>(scoreOf(b)?.interest||0)-(scoreOf(a)?.interest||0));
@@ -100,10 +101,11 @@ function results(){
  if(order==='credits')list.sort((a,b)=>(a.ects||999)-(b.ects||999));
  if(order==='alpha')list.sort((a,b)=>a.title.localeCompare(b.title));
  const clear=term||f.credits||f.topic||f.format||f.grade||f.fit||f.reviewed||f.level!==(section==='saved'?'all':chosenLevel());
+ goalReport(list,stats,clear);
  $('#chips').innerHTML=[f.grade,f.reviewed?'With course notes':'',f.fit?'All listed topics covered':''].filter(Boolean).map(k=>'<span class="tag">'+k+'</span>').join('')+(clear?'<button data-a="reset" class="text">Clear filters</button>':'');
- $('#listHead').innerHTML='<h2>'+(section==='saved'?'Your shortlist':isPicks()&&order==='smart'?'Recommended for you':personalized()&&order==='smart'?'Your matches':'Explore courses')+' <span>'+list.length+'</span></h2><div class="order">'+(state.items?.length?select('level','Degree level',levels,f.level):'')+select('order','Sort courses',{smart:personalized()?'Best match':'Featured',...(state.items?.some(x=>x.n!=null)?{pop:'Most students'}:{}),overall:'Highest rated',interest:'Most interesting',difficulty:'Easiest first',credits:'Fewest credits',alpha:'Course name'},order,'sort')+'</div>';
- $('#cards').innerHTML=list.slice(0,size).map(card).join('')||(isPicks()&&section==='discover'&&!clear&&!courses.some(isCandidate)?'<div class="empty"><h3>No new electives in this list</h3><p>Check the current round in KSE Hub or explore the catalog for ideas.</p><button class="secondary" data-a="roundView">Explore catalog</button></div>':empty(section==='saved'&&!p.saved.length?'Save courses to revisit them here':'No courses match these filters',section==='saved'&&!p.saved.length?'discover':'reset'));
- $('#more').innerHTML=list.length>size?'<button class="secondary" data-a="more">Show more courses ('+(list.length-size)+')</button>':''
+ $('#listHead').innerHTML='<h2>'+(section==='saved'?'Your shortlist':hasGoal()&&goalOnly?goalUI[goalLocale].title:isPicks()&&order==='smart'?'Recommended for you':personalized()&&order==='smart'?'Your matches':'Explore courses')+' <span>'+list.length+'</span></h2><div class="order">'+(state.items?.length?select('level','Degree level',levels,f.level):'')+select('order','Sort courses',{smart:personalized()?'Best match':'Featured',...(state.items?.some(x=>x.n!=null)?{pop:'Most students'}:{}),overall:'Highest rated',interest:'Most interesting',difficulty:'Easiest first',credits:'Fewest credits',alpha:'Course name'},order,'sort')+'</div>';
+ $('#cards').innerHTML=list.slice(0,size).map(card).join('')||(hasGoal()?'<div class="empty"><button class="secondary" data-a="'+(clear?'reset':goalOnly?'goalToggle':'goalClear')+'">'+(clear?goalUI[goalLocale].reset:goalOnly?goalUI[goalLocale].all:goalUI[goalLocale].clear)+'</button></div>':isPicks()&&section==='discover'&&!clear&&!courses.some(isCandidate)?'<div class="empty"><h3>No new electives in this list</h3><p>Check the current round in KSE Hub or explore the catalog for ideas.</p><button class="secondary" data-a="roundView">Explore catalog</button></div>':empty(section==='saved'&&!p.saved.length?'Save courses to revisit them here':'No courses match these filters',section==='saved'&&!p.saved.length?'discover':'reset'));
+ $('#more').innerHTML=list.length>size?'<button class="secondary" data-a="more">'+(hasGoal()?goalUI[goalLocale].more:'Show more courses')+' ('+(list.length-size)+')</button>':''
 }
 function empty(t,a){return '<div class="empty">'+ic('book',34)+'<h3>'+t+'</h3><button class="secondary" data-a="'+a+'">'+(a==='discover'?'Browse courses':'Reset filters')+'</button></div>'}
 function go(s){section=s;f=emptyFilters();if(s==='saved')f.level='all';size=12;$('#q').value='';modal.close();render();window.scrollTo(0,0)}
@@ -121,7 +123,7 @@ function detail(id){
  active=id;const c=byId[id],e=ev(c),vs=p.vs.includes(id);
  const mean=medians[c.level],max=Math.max(c.n,mean)*1.08;
  show(c.title,'<div class="row">'+tile(c)+'<div class="coursecode">'+id+'<span>'+(picks?.ids.has(id)?'KSE elective':levels[c.level]||'Check level')+' · '+c.tags.map(t=>subjects[t]).join(' / ')+'</span></div>'+book(c)+'</div>'+facts(c)+(c.desc?'<p>'+c.desc+'</p>':'')+
- (picks?'<h4>Why this course?</h4>'+reasons(c,e,true):e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
+ (picks||hasGoal()?'<h4>'+(hasGoal()&&goalLocale==='uk'?'Чому цей курс?':'Why this course?')+'</h4>'+reasons(c,e,true):e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
  electiveSource(c)+'<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c)+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
  (c.source?'<small class="source">'+(c.link?'<a href="'+c.link+'" target="_blank" rel="noopener">'+c.source+'</a>':c.source)+'</small>':'')+
  (c.n==null?'':'<h4>How many students chose it?</h4>'+[[c.id,c.n],['Level median',mean]].map(([name,n])=>'<div class="bar"><span>'+name+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
@@ -164,6 +166,7 @@ function reset(){f=emptyFilters();if(section==='saved')f.level='all';$('#q').val
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-a]');if(!btn)return;
  const {a,k}=btn.dataset;
+ if(a.startsWith('goal'))return goalClick(a,k);
  inferenceClick(a,k);matchClick(a,k);hubClick(a,k,btn);feedbackClick(a,k,btn).catch(()=>msg('Try again. Your data has not been cleared.'));
  if(['discover','saved','peers','compare'].includes(a))return go(a);
  if(a==='about')about();
@@ -221,5 +224,5 @@ document.addEventListener('change',async e=>{
 });
 $('#mag').innerHTML=ic('search',21);$('#person').innerHTML=ic('person',20);$('#chev').innerHTML=ic('down',16);
 $('#q').oninput=()=>{size=12;results()};
-document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'&&!$('#finder').hidden&&e.target!==$('#q')){e.preventDefault();$('#q').focus()}});
+document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'&&!$('#finder').hidden&&e.target!==$('#q')&&e.target!==$('#goalInput')){e.preventDefault();$('#q').focus()}});
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});

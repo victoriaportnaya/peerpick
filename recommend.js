@@ -169,13 +169,17 @@ function evaluateCourse(c){
  const personal=forYou(c);
  const community=ratingImpact(personal||rating);
  const content=contentFit(c);
- const rank=interest+prep+24*history.strength+community+(content?.points||0);
- return {...e,history,rating,personal,community,content,rank};
+ const match=hasGoal()?goalMatch(c):null;
+ const base=interest+prep+24*history.strength+community+(content?.points||0);
+ // Keep history, favorites and verified feedback as tie breakers for the current goal.
+ const rank=match?(match.relevant?100+match.points:0)+base*.35:base;
+ return {...e,history,rating,personal,community,content,rank,goal:match};
 }
 
 function reasons(c,e,full=false){
  const lines=[];
  const add=(icon,txt)=>lines.push('<div>'+ic(icon,15)+'<span>'+txt+'</span></div>');
+ if(e.goal?.relevant)add('discover',goalReason(e.goal,full));
  if(e.content)add('magic',contentReason(e.content,full));
  if(e.hits.length)add('magic','Your interest in '+e.hits.map(k=>subjects[k]).join(' and '));
  if(e.met.length)add('check','Background in '+e.met.slice(0,full?5:2).map(k=>skills[k]).join(' and '));
@@ -228,7 +232,7 @@ function explainMatch(){
  '<button class="secondary" data-a="connectKse">My KSE data</button><button class="primary" data-a="profile">Edit interests</button>');
 }
 function rankingHelp(){
- return '<h4>What affects the order</h4><p>Your selected interests add up to 40 points. Related courses in your history add up to 24, and coverage of suggested preparation adds up to 20. Courses you rate 4 or 5 for interest contribute up to 32 more points for similar content, even with no public ratings. PeerPick compares multilingual syllabus embeddings to your highest interest ratings, then combines that similarity with shared topics. Title-only matches carry less weight. Repeated evidence gives progressively smaller boosts.</p><h4>Peer feedback</h4><p>Public averages appear after at least three verified students respond. Ratings adjust the result by up to 16 points. Interest and usefulness each contribute 40%. Difficulty and workload each contribute 10% according to your preferences. Both default to Balanced and can be changed in My profile. Courses without ratings receive no adjustment. Shared favorites count more than shared interests. A favorite is a course you rated 4 or 5 for interest. When three or more verified contributors match, the ranking gives more weight to their scores, up to 80% of the review component. The public average stays visible. Private files are for comparison only.</p>';
+ return (hasGoal()?'<h4>Your study goal</h4><p>PeerPick recognizes English and Ukrainian career phrases and skills in this tab. It compares these with course titles, topics and indexed syllabi. Goal matches come first. Your regular score still helps order them. Your prompt stays in this tab.</p>':'')+'<h4>What affects the order</h4><p>Your selected interests add up to 40 points. Related courses in your history add up to 24, and coverage of suggested preparation adds up to 20. Courses you rate 4 or 5 for interest contribute up to 32 more points for similar content, even with no public ratings. PeerPick compares multilingual syllabus embeddings to your highest interest ratings, then combines that similarity with shared topics. Title-only matches carry less weight. Repeated evidence gives progressively smaller boosts.</p><h4>Peer feedback</h4><p>Public averages appear after at least three verified students respond. Ratings adjust the result by up to 16 points. Interest and usefulness each contribute 40%. Difficulty and workload each contribute 10% according to your preferences. Both default to Balanced and can be changed in My profile. Courses without ratings receive no adjustment. Shared favorites count more than shared interests. A favorite is a course you rated 4 or 5 for interest. When three or more verified contributors match, the ranking gives more weight to their scores, up to 80% of the review component. The public average stays visible. Private files are for comparison only.</p>';
 }
 function matchClick(a,k){
  if(!picks)return;

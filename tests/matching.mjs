@@ -254,3 +254,51 @@ test(`
  console.log('PASS semantic similarity without shared terms, sparse ratings, malformed vectors, new preferences, mutes, privacy and opt-out.');
 }
 `);
+
+test(`
+{
+ resetConnection();clearLocalExtras();p=blank();state.planned=[];state.onlyMine=false;
+ p.topics=['math'];peers=[];averages.clear();reviewStatus='offline';go('discover');
+ const baseline=cards();
+ const ids=()=>[...cards().matchAll(/data-a="detail" data-k="([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(goalPaths.length,31);assert.equal(Object.keys(goalAreasUK).length,Object.keys(areas).length);
+ for(const path of goalPaths){
+  assert(path.skills.every(isArea));assert(readVector(goalVectors['@'+path.id]));
+ }
+ for(const k in areas){assert(goalAreasUK[k]);assert(readVector(goalVectors[k]))}
+ const english='I want to become a quant. Which electives should I take?';
+ const ukrainian='Хочу стати квантом. Які курси варто обрати?';
+ applyGoal(english);const ranked=ids();
+ assert.equal(goal.lang,'en');
+ assert.equal(goal.paths[0].id,'quant');assert(ranked.slice(0,4).includes('PP-003'));
+ assert(!ranked.includes('PP-051'));assert(cards().includes('Model how prices'));
+ assert.equal(chosenTopics().includes('finance'),false);
+ assert(!JSON.stringify(exportData()).includes('want to become'));
+ applyGoal(ukrainian);assert.deepEqual(ids(),ranked);
+ assert.equal(goal.lang,'uk');assert(cards().includes('Моделювати зміни цін'));assert(!cards().includes('undefined'));
+ assert($('#goalReport').innerHTML.includes('Випадкові процеси'));detail(first());assert(modal.innerHTML.includes('Чому цей курс?'));modal.close();
+ goalClick('goalToggle');assert(!goalOnly);assert($('#listHead').innerHTML.includes('54'));
+ goalClick('goalToggle');assert.deepEqual(ids(),ranked);
+ goalClick('goalClear');assert(!sessionStorage.getItem(goalStorage));assert.equal(cards(),baseline);
+ applyGoal('Хочу вивчати квантову фізику');assert.equal(goal.paths[0].id,'phys');assert.equal(first(),'PP-051');
+ applyGoal('I want to launch a startup');assert.equal(first(),'PP-030');
+ applyGoal('I want to study machine learning');assert.equal(first(),'PP-005');
+ applyGoal('Хочу бути квантом без програмування');assert(goal.avoid.has('programming'));
+ assert(!ids().some(k=>byId[k].req.includes('prog')));
+ assert.equal(extractGoal('I want to be a quant without programming').avoid.has('programming'),true);
+ assert.equal(extractGoal('Хочу вступити до аспірантури з машинного навчання').paths.length,2);
+ assert.equal(extractGoal('Хочу быть квантом').error,'language');
+ applyGoal('');assert(!goal);assert($('#goalReport').innerHTML.includes('Опишіть'));
+ applyGoal('I want to study ZzzNonexistent');assert(!cards().includes('<article'));assert($('#goalReport').innerHTML.includes('No matching'));
+ applyGoal('I want to become a quant <img src=x onerror=never()>');assert(!cards().includes('onerror'));assert(!$('#goalReport').innerHTML.includes('<img'));
+ const qdoc={source:'syllabus',v:goalVectors['@quant']};
+ const options=[row('FIN4','Option Pricing'),row('SEM50','Advanced Seminar',undefined,{semantic:qdoc}),row('FIN5','Financial Derivatives',undefined,{wait:1}),row('FIN6','Financial Mathematics','cancelled'),row('ART50','Dance')];
+ access={infer:false,token:'mock',expires:Date.now()+30000,reviewable:[],data:{history:[row('FIN4','Option Pricing','enrolled')],electives:{session:'Spring',open:true,courses:options}}};
+ applyGoal(english);startPicks();
+ assert.deepEqual(ids(),['SEM50']);assert(ev(byId.SEM50).goal.meaning>.1);
+ assert.equal(ev(byId.SEM50).content,null);assert(!JSON.stringify(exportData()).includes(english));
+ assert(!cards().includes('FIN4'));assert(!cards().includes('FIN5'));assert(!cards().includes('FIN6'));
+ resetConnection();assert.equal(goal,null);assert.equal($('#goalInput').value,'');assert(!sessionStorage.getItem(goalStorage));
+ console.log('PASS bilingual goals, exclusions, semantic matches, Hub eligibility, reset, no user text in cards or exports.');
+}
+`);

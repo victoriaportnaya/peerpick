@@ -20,6 +20,16 @@ Enrolled courses are evidence of subject exposure, without a claim that they wer
 - Chosen interests add up to 40 points, subject history up to 24, and suggested background up to 20.
 - Public averages adjust results by up to 16 points in either direction. Interest and usefulness each account for 40% of the adjustment. Difficulty and workload each account for 10% based on how closely they match the student’s preferred levels. The default is balanced. Choosing **Any** neutralizes a dimension. Missing averages have zero effect.
 
+### Match courses to a goal
+
+Type a study or career goal in English or Ukrainian on Discover and press Enter. Try “I want to become a quant” or “Хочу стати квантом”. Use “without programming” or “без програмування” to exclude recognized programming topics and listed coding requirements. A missing topic does not guarantee a course has no programming. Check the syllabus. Use the language switch to change the goal panel and its explanations. The rest of the site stays in English.
+
+The browser identifies career phrases, subject terms, course codes and words in course titles. It combines stored multilingual MiniLM vectors for 31 paths and 64 topics and compares the result with available syllabus vectors. It does not send a prompt to a model or call a chatbot. Unrecognized words can only match titles directly. Topic suggestions describe possible applications of the skills.
+
+Goal matches are shown first. Their relevance contributes up to 100 points, plus 35% of the usual personal score. Show all courses also includes lower-ranked results, keeping explicit exclusions. Existing Hub eligibility filters still apply. Clear goal restores the usual ranking. The prompt is kept in this tab's session storage, omitted from exports and shared interests, and removed on clear or sign-out.
+
+To regenerate only the public goal vectors, use Python with numpy, onnxruntime 1.23.2 and tokenizers 0.21.4. Put the pinned MiniLM tokenizer and quantized ONNX model together in a local directory, then run `python tools/build-goals.py /path/to/model`. No private course data is needed.
+
 ### Interests from favorite courses
 
 **Learn from favorite courses** is enabled by default on sign-in. PeerPick uses verified past courses rated 4 or 5 for interest. A 5 carries more weight. This adds up to 32 points for related content even when public ratings are unavailable. Selected interests and the anonymous peer component remain separate.
