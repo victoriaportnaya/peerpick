@@ -37,8 +37,8 @@ function reviewRows(groups,q){
   if(!groups.all.length)return reviewEmpty();
   return '<p>'+(reviewTab==='todo'?t('All your courses are rated.','Ви оцінили всі курси.'):t('No ratings yet.','Ви ще не оцінювали курси.'))+'</p>';
  }
- if(pub)return list.map(x=>'<div class="reviewLine"><div>'+(byId[x.course]?'<button class="text" data-a="detail" data-k="'+x.course+'">'+title(x)+'</button>':groups.all.some(r=>r.code===x.course)?'<button class="text" data-a="pastDetail" data-k="'+x.course+'">'+title(x)+'</button>':'<strong>'+title(x)+'</strong>')+descriptors(x)+'</div>'+scoreStrip(x)+'</div>').join('');
- return list.map(x=>'<div class="reviewLine"><div><button class="reviewTitle" data-a="pastDetail" data-k="'+x.code+'">'+escapeText(x.title)+'</button><small>'+x.code+' · '+ySpan(x.year)+' · '+t('T','Т')+x.term+'</small>'+descriptors(x.mine)+'</div>'+
+ if(pub)return list.map(x=>'<div class="reviewLine"><div>'+(byId[x.course]?'<button class="text" data-a="detail" data-k="'+x.course+'">'+title(x)+'</button>':groups.all.some(r=>r.code===x.course)?'<button class="text" data-a="pastDetail" data-k="'+x.course+'">'+title(x)+'</button>':'<strong>'+title(x)+'</strong>')+experience(x)+descriptors(x)+'</div>'+scoreStrip(x)+'</div>').join('');
+ return list.map(x=>'<div class="reviewLine"><div><button class="reviewTitle" data-a="pastDetail" data-k="'+x.code+'">'+escapeText(x.title)+'</button><small>'+x.code+' · '+ySpan(x.year)+' · '+t('T','Т')+x.term+'</small>'+experience(x.mine,true)+descriptors(x.mine)+'</div>'+
  (x.mine?scoreStrip(x.mine,true):'')+'<button class="secondary" data-a="rate" data-k="'+x.code+'">'+(x.mine?t('Edit','Змінити'):t('Rate','Оцінити'))+'</button></div>').join('');
 }
 function ratingBoard(){
@@ -49,7 +49,7 @@ function ratingBoard(){
  const tabs=[['todo',t('To rate','Оцінити')],['done',t('My ratings','Мої оцінки')],['public',t('Student ratings','Оцінки студентів')]];
  const hint=t('Search by title or code','Пошук за назвою чи кодом');
  return '<section class="panel studentReviews"><div class="reviewTools"><div>'+tabs.map(([k,s])=>'<button data-a="reviewFilter" aria-pressed="'+(reviewTab===k)+'" data-k="'+k+'">'+s+' <b>'+g[k].length+'</b></button>').join('')+'</div><input type="search" id="reviewSearch" aria-label="'+hint+'" placeholder="'+hint+'"></div>'+
- '<div class="reviewAside"><span>'+t('Anonymous averages and tags · 3+ votes each','Анонімні оцінки й теги · від 3 голосів за кожен')+'</span>'+settingsLink()+'<button class="text" data-a="reloadRatings">'+t('Refresh','Оновити')+'</button></div>'+
+ '<div class="reviewAside"><span>'+t('Anonymous results · 3+ responses per question or tag','Анонімно · від 3 відповідей на кожне питання або тег')+'</span>'+settingsLink()+'<button class="text" data-a="reloadRatings">'+t('Refresh','Оновити')+'</button></div>'+
  '<div id="reviewRows">'+reviewRows(g,'')+'</div>'+retired+'</section>';
 }
 document.addEventListener('input',event=>{
@@ -62,6 +62,45 @@ function offerReviews(fresh=false){
  if(next)return reviewDialog(next.code,true);
  if(!fresh){modal.close();msg(uiText('Ratings saved.','Оцінки збережено.'))}
 }
+function optionalReview(mine){
+ const t=uiText;
+ const hours=validHours(mine?.weeklyHours)?hourText(mine.weeklyHours):'';
+ const again=typeof mine?.takeAgain==='boolean'?String(mine.takeAgain):'';
+ const choices=[['true',t('Yes','Так')],['false',t('No','Ні')],['',t('Skip','Пропустити')]];
+ return '<div class="reviewExtras">'+
+  '<div class="hoursField"><label for="weeklyHours">'+t('Hours per week','Годин на тиждень')+'</label>'+
+  '<input id="weeklyHours" type="text" inputmode="decimal" autocomplete="off" placeholder="'+t('e.g. 5.5','напр. 5,5')+'" value="'+hours+'" aria-describedby="hoursHint hoursError">'+
+  '<small id="hoursHint">'+t('Classes + independent study','Заняття й самостійна робота')+'</small>'+
+  '<small id="hoursError" role="alert"></small></div>'+
+  '<fieldset class="repeatField"><legend>'+t('Would you take this course again?','Обрали б цей курс ще раз?')+'</legend>'+
+  '<div>'+choices.map(([value,label])=>'<label><input type="radio" name="takeAgain" value="'+value+'"'+(again===value?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div>'+
+  '<small>'+t('Both questions are optional','Обидва питання за бажанням')+'</small></fieldset></div>';
+}
+function parseHours(text){
+ const value=text.trim().replace(',','.');
+ if(!value)return null;
+ if(!/^(?:\d+(?:\.\d)?|\.\d)$/.test(value))return NaN;
+ const n=Number(value);
+ return validHours(n)?n:NaN;
+}
+function reviewAnswers(){
+ const hours=$('#weeklyHours'),error=$('#hoursError');
+ const weeklyHours=hours?parseHours(hours.value):undefined;
+ if(Number.isNaN(weeklyHours)){
+  const hint=uiText('Enter 0–168 hours, e.g. 4.5.','Вкажіть від 0 до 168 годин, наприклад 4,5.');
+  if(error)error.textContent=hint;
+  hours.setAttribute('aria-invalid','true');
+  hours.focus();return null;
+ }
+ const answer=modal.querySelector('input[name="takeAgain"]:checked');
+ return {weeklyHours,takeAgain:!answer?undefined:answer.value===''?null:answer.value==='true'};
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='weeklyHours'){
+  e.target.removeAttribute('aria-invalid');
+  if($('#hoursError'))$('#hoursError').textContent='';
+ }
+});
 function reviewDialog(code,sequence=false){
  const list=reviewList(),c=list.find(x=>x.code===code);
  if(!c)return show('Course ratings',list.length?'<p>Only verified past courses can be rated.</p>':reviewEmpty(),'<button class="secondary" data-a="peers">Peer reviews</button>');
@@ -78,7 +117,7 @@ function reviewDialog(code,sequence=false){
  show(c.mine?t('Edit your rating','Змініть оцінку'):t('Rate a past course','Оцініть курс'),
  '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+t('Enrollment verified · Term ended','Зарахування підтверджено · Триместр завершено')+'</span><span>'+done+' / '+(restricted?reviewTarget():list.length)+'</span></div>'+
  picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+t(' · Term ',' · Триместр ')+c.term+'</p>'+
- '<div id="scoreForm">'+scales+'</div>'+tagPicker(c.mine)+'<div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Anonymous averages and tags need 3 votes each.','Середні оцінки й кожен тег видно анонімно від трьох голосів.')+'</span></div>'+
+ '<div id="scoreForm">'+scales+'</div>'+optionalReview(c.mine)+tagPicker(c.mine)+'<div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Only anonymous summaries appear after 3 people answer a question or choose a tag.','Лише анонімні підсумки, коли троє відповіли на питання або обрали тег.')+'</span></div>'+
  '<div id="tasteContribution">'+contributionChoice()+'</div><details class="reviewNote"><summary>'+t('Private note · this tab only','Приватна нотатка · лише в цій вкладці')+'</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">'+t('Save note only','Зберегти лише нотатку')+'</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
 }
 function rememberNote(code){
@@ -99,12 +138,14 @@ async function sendRating(code,action,button){
    scores[k]=Number(v.value);
   }
  }
+ const answers=action==='save'?reviewAnswers():{};
+ if(!answers)return;
  const wasLocked=needsReviews();
  const original=$('#rateMessage'),series=$('#verifiedReview')?.dataset.series==='yes'&&!entry.mine;
  button.disabled=true;
  try{
   const optTopics=action==='save'&&$('#helpPeers')?.checked?(owner.useTopics?chosenTopics():[]):undefined;
-  const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,tags:action==='save'?selectedTags():undefined,scores:action==='save'?scores:undefined,optTopics},true);
+  const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,...answers,tags:action==='save'?selectedTags():undefined,scores:action==='save'?scores:undefined,optTopics},true);
   if(owner!==access||!inHub())return;
   entry.mine=out.mine;
   if(!out.mine||out.mine.interest<4)delete access.localSyllabi?.[code];

@@ -226,6 +226,8 @@ console.log('PASS recommendations, enrollment states, title aliases, interests, 
 elements.set('#verifiedReview',{dataset:{series:'yes'}});
 elements.set('#rateMessage',{});
 elements.set('#reflection',{value:'Local only'});
+elements.set('#weeklyHours',{value:'169',focus(){this.focused=true},setAttribute(){}});
+elements.set('#hoursError',{});
 await test(`
 (async function(){
  const history=[row('SYN401','Course <one>','completed',{year:2024,term:2}),
@@ -238,7 +240,7 @@ await test(`
   if(path==='/v1/personal')return {matches:[],minimum:3,sharing:false};
   if(path==='/v1/ratings')return {verifiedOnly:true,minimum:3,enabled:true,ratings:[],unlocked:true,requiredReviews:5,own:[...Array.from({length:5},(_,i)=>({course:'OLD'+i,interest:3,difficulty:3,workload:3,usefulness:3})),...access.reviewable.filter(x=>x.mine).map(x=>({course:x.course,...x.mine}))]};
   assert.equal(path,'/v1/review');assert(signed);
-  saved=body;return {mine:body.scores||null};
+  saved=body;return {mine:body.scores?{...body.scores,weeklyHours:body.weeklyHours,takeAgain:body.takeAgain}:null};
  };
  modal.close();offerReviews(true);assert(!modal.open);
  window.location={hash:'#hub='+'a'.repeat(43),pathname:'/'};
@@ -258,15 +260,25 @@ await test(`
  assert.equal(beforeGuide,cards());assert(!modal.open);
  showGuide();await feedbackClick('rateNext','',{});
  assert(modal.open);assert(modal.innerHTML.includes('Rate a past course'));
- assert.equal((modal.innerHTML.match(/type="radio"/g)||[]).length,20);
- assert(!modal.innerHTML.includes('checked'));assert(modal.innerHTML.includes('Course &lt;one&gt;'));
+ assert.equal((modal.innerHTML.match(/type="radio" name="(interest|difficulty|workload|usefulness)"/g)||[]).length,20);
+ assert.equal((modal.innerHTML.match(/name="takeAgain"/g)||[]).length,3);
+ assert(modal.innerHTML.includes('name="takeAgain" value="" checked'));
+ assert.equal((modal.innerHTML.match(/checked/g)||[]).length,1);assert(modal.innerHTML.includes('Course &lt;one&gt;'));
  assert(!modal.innerHTML.includes('secret-for-'));assert(!modal.innerHTML.includes('SYN403'));
  assert(!summaryBox({id:'SYN403',title:'Current course'}).includes('<button'));
  await feedbackClick('skipReview','SYN401',{});
  assert(modal.innerHTML.includes('value="SYN402" selected'));
- modal.querySelector=()=>({value:4});
+ modal.querySelector=selector=>({value:selector.includes('takeAgain')?'false':4});
+ assert.equal(parseHours(' 5,5 '),5.5);assert.equal(parseHours('0'),0);
+ assert.equal(parseHours('168'),168);assert.equal(parseHours(''),null);
+ for(const v of ['1.25','1e1','-1','169','5a','2.5.4'])assert(Number.isNaN(parseHours(v)));
+ $('#reflection').value='Local only';
  modal.querySelectorAll=()=>[{value:'team',checked:true},{value:'exams',checked:true}];
  await sendRating('SYN402','save',{});
+ assert(!saved);assert($('#weeklyHours').focused&&$('#hoursError').textContent);
+ $('#weeklyHours').value='5,5';
+ await sendRating('SYN402','save',{});
+ assert.equal(saved.weeklyHours,5.5);assert.equal(saved.takeAgain,false);
  assert.deepEqual(saved.tags,['team','exams']);
  delete modal.querySelectorAll;
  assert(!modal.open);
@@ -277,12 +289,18 @@ await test(`
  assert(!syllabusUrl({type:'doc',id:'invalid/redirect'}));
  assert(!syllabusUrl({type:'page',id:'https://not-an-approved-host.invalid'}));
  const exported=exportData();
- assert(!JSON.stringify(exported).includes('secret-for-'));assert.deepEqual(exported.myRatings.SYN402,saved.scores);
+ assert(!JSON.stringify(exported).includes('secret-for-'));assert.deepEqual(exported.myRatings.SYN402,{...saved.scores,weeklyHours:5.5,takeAgain:false});
+ assert(exportCSV(exported).includes('"5.5","No"'));
+ assert(experience(exported.myRatings.SYN402,true).includes('No'));
+ assert.equal(experience(exported.myRatings.SYN402),'');
  assert.equal(exported.privateNotes.SYN402,'Local only');
  assert(!await restoreLogin());assert(!modal.open);
  offerReviews(true);assert(modal.innerHTML.includes('value="SYN401" selected'));
  reviewDialog('SYN403');assert(!modal.innerHTML.includes('publishRating'));
- reviewDialog('SYN402');assert.equal((modal.innerHTML.match(/checked/g)||[]).length,4);
+ reviewDialog('SYN402');assert.equal((modal.innerHTML.match(/checked/g)||[]).length,5);
+ assert(modal.innerHTML.includes('value="5.5"')&&modal.innerHTML.includes('name="takeAgain" value="false" checked'));
+ $('#weeklyHours').value='';modal.querySelector=()=>({value:''});
+ assert.deepEqual(reviewAnswers(),{weeklyHours:null,takeAgain:null});
  assert(modal.innerHTML.includes('Remove rating'));
  await sendRating('SYN402','remove',{});
  assert.equal(reviewList()[1].mine,null);
@@ -540,6 +558,14 @@ test(`
  assert(cards().includes('Цікавість')&&cards().includes('Навантаження'));
  p.vs=['MOD10','MOD20'];compareView();assert($('#special').innerHTML.includes('Практика')&&$('#special').innerHTML.includes('Навантаження'));
  assert(!JSON.stringify(exportData()).includes('85%'));
+ assert(!$('#special').innerHTML.includes('Обрали б ще раз'));
+ Object.assign(averages.get('MOD10'),{avgWeeklyHours:5.5,takeAgainPercent:0});
+ compareView();assert($('#special').innerHTML.includes('Обрали б ще раз')&&$('#special').innerHTML.includes('5,5'));
+ render();assert(cards().includes('5,5')&&cards().includes('0%'));assert(summaryBox(c).includes('5,5'));
+ assert(!JSON.stringify(exportData()).includes('takeAgainPercent'));
+ assert.equal(experience({avgWeeklyHours:-1,takeAgainPercent:102}),'');
+ assert(experience({avgWeeklyHours:0,takeAgainPercent:100}).includes('100%'));
+ console.log('PASS weekly hours and repeat choices, optional answers, edits, export and independent course summaries.');
  resetConnection();assert.equal(forecastFor(c),null);assert(!cards().includes('Similar students'));
  console.log('PASS typo and career searches, narrow rounds, exclusions, bilingual forecasts, source labels, preference ranking, edits and privacy.');
 }

@@ -22,6 +22,32 @@ function selectedTags(){
  for(const b of boxes)b.disabled=!b.checked&&selected.length>=3;
  return selected.map(b=>b.value);
 }
+// Peers see only per-course summaries. The current student's own answers use separate fields.
+const validHours=h=>Number.isFinite(h)&&h>=0&&h<=168;
+const validRepeat=p=>Number.isInteger(p)&&p>=0&&p<=100;
+const hourText=h=>String(h).replace('.',goalLocale==='uk'?',':'.');
+const repeatLabel=()=>uiText('Would take again','Обрали б ще раз');
+function experience(r,mine=false){
+ if(!r)return '';
+ const hours=mine?r.weeklyHours:r.avgWeeklyHours,out=[];
+ if(validHours(hours))out.push('<span><b>'+hourText(hours)+'</b> '+uiText('h/week','год/тиждень')+'</span>');
+ if(mine&&typeof r.takeAgain==='boolean'){
+  out.push('<span>'+uiText('Take again?','Обрати ще раз?')+' <b>'+(r.takeAgain?uiText('Yes','Так'):uiText('No','Ні'))+'</b></span>');
+ }else if(!mine&&validRepeat(r.takeAgainPercent)){
+  out.push('<span><b>'+r.takeAgainPercent+'%</b> '+uiText('would take again','обрали б ще раз')+'</span>');
+ }
+ return out.length?'<div class="experience">'+out.join('')+'</div>':'';
+}
+function experienceRows(items){
+ const rows=[];
+ if(items.some(c=>validHours(scoreOf(c)?.avgWeeklyHours)))rows.push([uiText('Avg. hours per week','Середнє годин на тиждень'),c=>{
+  const h=scoreOf(c)?.avgWeeklyHours;return validHours(h)?hourText(h):'—';
+ }]);
+ if(items.some(c=>validRepeat(scoreOf(c)?.takeAgainPercent)))rows.push([repeatLabel(),c=>{
+  const n=scoreOf(c)?.takeAgainPercent;return validRepeat(n)?n+'%':'—';
+ }]);
+ return rows;
+}
 function missingRatings(){
  return reviewStatus==='offline'?uiText('Ratings unavailable','Оцінки недоступні'):reviewStatus==='loading'?uiText('Loading ratings…','Завантажуємо оцінки…'):uiText('Not enough ratings','Замало оцінок');
 }
@@ -40,14 +66,14 @@ function vsButton(c,small=false){
  return '<button class="'+(small?'book':'secondary')+' vsButton '+(on?'on':'')+'" data-a="vs" data-k="'+c.id+'" aria-pressed="'+on+'" title="'+label+'" aria-label="'+label+' · '+c.title+'">'+ic('compare',19)+(small?'':label)+'</button>';
 }
 function card(c){
- return '<article class="courseRow">'+tile(c)+'<div class="courseHeading"><h3><button aria-haspopup="dialog" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3><small>'+courseMeta(c)+'</small></div>'+
+ return '<article class="courseRow">'+tile(c)+'<div class="courseHeading"><h3><button aria-haspopup="dialog" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3><small>'+courseMeta(c)+'</small>'+experience(scoreOf(c))+'</div>'+
  scoreStrip(scoreOf(c))+'<div class="courseActions">'+vsButton(c,true)+book(c)+'</div></article>';
 }
 function summaryBox(c){
  const r=scoreOf(c),entry=actionable(c);
  return '<section class="feedbackBlock"><div class="row"><h4>'+uiText('Student ratings','Оцінки студентів')+'</h4>'+
  (entry?'<button class="text" data-a="rate" data-k="'+entry.code+'">'+(entry.mine?uiText('Edit my rating','Змінити оцінку'):uiText('Rate course','Оцінити курс'))+'</button>':'')+'</div>'+
- scoreStrip(r)+(r?descriptors(r):'')+'<small>'+(r?uiText('Averages and tags · 3+ votes each','Оцінки й теги · від 3 голосів за кожен'):uiText('Averages appear after 3 students rate the course.','Середні бали з’являться після 3 оцінок.'))+'</small></section>';
+ scoreStrip(r)+experience(r)+descriptors(r)+'<small>'+(r?uiText('Each result needs 3+ responses.','Кожен показник видно від 3 відповідей.'):uiText('Averages appear after 3 students rate the course.','Середні бали з’являться після 3 оцінок.'))+'</small></section>';
 }
 function syllabusUrl(data){
  const {type,id}=data||{};
@@ -106,6 +132,7 @@ function compareView(){
  const picker=a.length<2?'<div class="quickCompare"><h3>'+t('Select two or three courses','Оберіть два або три курси')+'</h3>'+suggestions.map(k=>'<button data-a="vs" data-k="'+k+'">'+ic('plus',16)+byId[k].title+'</button>').join('')+'</div>':'';
  const rows=[['ECTS',c=>c.ects||'—'],[t('Term','Триместр'),c=>termNo(c.term)||'—'],
   ...(a.some(c=>scoreOf(c))?scoreKeys.map(k=>[t(...scoreNames[k]),c=>scoreOf(c)?scoreOf(c)[k].toFixed(1)+' / 5':'—']):[[t('Student ratings','Оцінки студентів'),()=>missingRatings()]]),
+  ...experienceRows(a),
   ...(a.some(c=>validDescriptors(scoreOf(c)).length)?[[t('Student tags','Теги студентів'),c=>descriptors(scoreOf(c))||'—']]:[]),
   [t('Preparation','Підготовка'),c=>preparation(c)||'—']];
  const table='<div class="table compareTable" style="--columns:'+a.length+'"><table><thead><tr><th>'+t('Course','Курс')+'</th>'+a.map(c=>'<th>'+tile(c)+'<button class="icon" data-a="vs" data-k="'+c.id+'" aria-label="'+t('Remove ','Вилучити ')+c.title+'">'+ic('cross')+'</button><button class="ct" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></th>').join('')+'</tr></thead><tbody>'+

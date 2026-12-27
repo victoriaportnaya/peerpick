@@ -147,7 +147,7 @@ function exportData(){
  return d;
 }
 function exportCSV(d){
- const rows=[['Section','Course or topic','Title','Value','ECTS','Summary','Interest','Difficulty','Workload','Usefulness','Private note','Course tags']];
+ const rows=[['Section','Course or topic','Title','Value','ECTS','Summary','Interest','Difficulty','Workload','Usefulness','Private note','Course tags','Hours per week','Would take again']];
  const row=(type,key,title,value,ects)=>rows.push([type,key,title,value,ects]);
  for(const [id,g] of Object.entries(d.profile.subjects))row('Background',id,skills[id],g);
  for(const t of d.profile.topics)row('Interest',t,subjects[t]);
@@ -156,7 +156,7 @@ function exportCSV(d){
  for(const [id,val] of Object.entries(d.profile.retake))row('Retake',id,byId[id]?.title,val?'Yes':'No');
  for(const c of d.courseList)row('Catalog',c.discipline_code,c.title,c.level,c.ects);
  for(const [id,t] of Object.entries(d.preparation))row('Preparation',id,byId[id]?.title,t.map(x=>skills[x]).join(', '));
- for(const id of new Set([...Object.keys(d.myRatings),...Object.keys(d.privateNotes)]))rows.push(['My review',id,byId[id]?.title,'','','',...dimensions.map(([k])=>d.myRatings[id]?.[k]),d.privateNotes[id],validDescriptors(d.myRatings[id]).join(', ')]);
+ for(const id of new Set([...Object.keys(d.myRatings),...Object.keys(d.privateNotes)]))rows.push(['My review',id,byId[id]?.title,'','','',...dimensions.map(([k])=>d.myRatings[id]?.[k]),d.privateNotes[id],validDescriptors(d.myRatings[id]).join(', '),d.myRatings[id]?.weeklyHours,d.myRatings[id]?.takeAgain==null?'':d.myRatings[id].takeAgain?'Yes':'No']);
  if(d.hub){
   for(const [name,records] of Object.entries(d.hub)){
    if(name==='electives'){for(const course of arr(records?.courses))row('Hub electives',course.discipline_code,course.title,course.selection,course.ects);continue}
@@ -165,7 +165,7 @@ function exportCSV(d){
   }
  }
  const quoted=x=>{let str=String(x??'');if(/^\s*[=+@-]/.test(str))str="'"+str;return '"'+str.replace(/"/g,'""')+'"'};
- return '\ufeff'+rows.map(r=>Array.from({length:11},(_,i)=>quoted(r[i])).join(',')).join('\r\n');
+ return '\ufeff'+rows.map(r=>Array.from({length:rows[0].length},(_,i)=>quoted(r[i])).join(',')).join('\r\n');
 }
 function exportModal(){
  show('Export my data','<p>Your download includes your current profile, subject scores, course lists, ratings loaded in this tab and private notes.'+(inHub()?' Your selected Hub records will be included.':' No live Hub records are connected.')+'</p><p>Other students’ files and editing keys are excluded. Keep your download private.</p><p class="outcome">Choose CSV for spreadsheets or JSON for the full structured file.</p>','<button class="secondary" data-a="asCSV">Download CSV</button><button class="primary" data-a="asJSON">Download JSON</button>')
