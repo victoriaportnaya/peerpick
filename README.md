@@ -16,7 +16,7 @@ The server checks the student’s stored verified ratings before returning avera
 
 1. Choose **My profile** and select interests. Under **Background**, mark the subjects you have studied and optionally add scores out of 100.
 2. Use **Import courses** to load your own course JSON or an earlier PeerPick HTML snapshot. The importer reads text and does not execute code from the snapshot.
-3. Open a course to check its suggested background against your syllabus. Compare up to three options or save a shortlist.
+3. Select a course to see its forecast sources, suggested background and peer ratings. Choose **Compare** there to compare up to three courses. Use the bookmark on a card to save it.
 4. **Peer reviews** lets signed-in students review eligible courses, edit or delete their ratings and compare published averages. Older peer files stay in a separate private comparison. They cannot unlock a course or change its rank.
 
 ## My path

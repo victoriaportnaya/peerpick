@@ -49,28 +49,42 @@ function mask(c){return c.tags[0]}
 const tile=c=>'<span class="tile '+mask(c)+'">'+ic(mask(c),26)+'</span>';
 function book(c){const on=p.saved.includes(c.id);return '<button aria-pressed="'+on+'" class="book '+(on?'on':'')+'" aria-label="'+(on?uiText('Unsave ','Вилучити зі збережених '):uiText('Save ','Зберегти '))+c.title+'" data-a="save" data-k="'+c.id+'">'+ic('bookmark',21,on)+'</button>'}
 const ev=c=>evaluateCourse(c);
-function badge(c){
- const e=ev(c);
- if(e.content)return ic('magic',16)+'Related to a favorite';
- if(e.personal)return ic('peers',16)+reasonsByGroup[e.personal.reason];
- if(e.n)return ic('peers',16)+e.yes+' of '+e.n+' similar peers would retake';
- if(e.met.length)return ic('check',17)+e.met.length+' of '+c.req.length+' topics covered';
- if(e.hits.length)return ic('magic',16)+'Matches your interests';
- return '';
-}
 function facts(c){
  const y=courseYear(c,pathDates(access?.data||{}));
  if(picks?.ids.has(c.id))return '<div class="facts">'+(y?'<span>'+yName(y)+'</span>':'')+'<span>'+ic('book',16)+(c.ects?c.ects+' ECTS':'Credits TBC')+'</span><span>'+ic('discover',16)+(picks.active?uiText('KSE elective','Вибірковий курс'):uiText('Round preview','Для планування'))+'</span></div>';
  const items=c.track?[['book',c.ects?c.ects+' ECTS':'Credits TBC'],['person',y?yName(y):uiText('Elective','Вибірковий')],['file',c.req.length?c.req.length+' prep topic'+(c.req.length===1?'':'s'):'Check syllabus']]:[['book',c.ects?c.ects+' ECTS':'Credits TBC'],['monitor',c.format],['file',c.grade]];
  return '<div class="facts">'+items.map(([icon,s])=>'<span>'+ic(icon,16)+s+'</span>').join('')+'</div>'
 }
+function cardFacts(c){
+ const y=courseYear(c,pathDates(access?.data||{})),rating=scoreOf(c);
+ const parts=[];
+ if(y&&order!=='year')parts.push('<span>'+yName(y)+'</span>');
+ if(c.ects)parts.push('<span>'+ic('book',16)+c.ects+' ECTS</span>');
+ if(Number.isFinite(rating?.overall))parts.push('<span class="cardScore" aria-label="'+uiText('Peer ratings','Оцінки студентів')+'">'+ic('star',15,true)+rating.overall.toFixed(1)+' / 5</span>');
+ return parts.length?'<div class="facts">'+parts.join('')+'</div>':'';
+}
+function cardTopics(c,fit){
+ const keys=[...(fit?.goal?.hits||[]).map(hit=>hit.k),...courseThemes(c).detailed];
+ const seen=new Set([subjectName(mask(c)),c.track,c.title].filter(Boolean).map(canonical)),labels=[];
+ for(const key of keys){
+  const name=goalLabel(key,goalLocale)||subjectTitle(key),label=canonical(name);
+  if(!name||seen.has(label))continue;
+  seen.add(label);labels.push(name);
+  if(labels.length===2)break;
+ }
+ return labels.length?'<div class="cardTopics">'+ic('discover',15)+'<span>'+labels.join(' · ')+'</span></div>':'';
+}
 function card(c,pos){
  const showFit=section==='discover'&&(!!picks||hasGoal());
- const label=showFit?'':badge(c),vs=p.vs.includes(c.id);
- const top=showFit&&(hasGoal()?ev(c).goal?.relevant:isPicks())&&order==='smart'&&pos<3&&ev(c).rank>0;
- const note=showFit?reasons(c,ev(c))+'<span class="readWhy">'+uiText('Why this course?','Чому цей курс?')+' '+ic('down',14)+'</span>':'';
+ const fit=showFit?ev(c):null;
+ const top=showFit&&(hasGoal()?fit.goal?.relevant:isPicks())&&order==='smart'&&pos<3&&fit.rank>0;
  const marker=top?'<span class="rankLabel">'+ic('magic',13)+'Top '+(pos+1)+'</span>':'';
- return '<article class="card'+(top?' leadPick':'')+'"><div class="row">'+tile(c)+'<div class="coursecode">'+(c.track||c.id)+'<span>'+subjectName(mask(c))+'</span></div>'+marker+book(c)+'</div><h3><button class="open" '+(showFit?'aria-haspopup="dialog" title="'+uiText('Why this course?','Чому цей курс?')+'" ':'')+'data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3>'+facts(c)+note+(label?'<div class="badge">'+label+'</div>':'')+forecastPanel(c)+'<div class="cardFoot">'+rateLink(c)+'<button class="vs '+(vs?'on':'')+'" data-a="vs" data-k="'+c.id+'" aria-pressed="'+vs+'" aria-label="'+uiText('Compare ','Порівняти ')+c.title+'"><span class="box">'+(vs?ic('check',14):'')+'</span>'+uiText('Compare','Порівняти')+'</button></div></article>'
+ const why=showFit?'<span class="readWhy">'+uiText('Why this course?','Чому цей курс?')+' '+ic('down',14)+'</span>':'';
+ const name=subjectName(mask(c)),code=c.track||c.id;
+ return '<article class="card'+(top?' leadPick':'')+'"><div class="row">'+tile(c)+'<div class="coursecode">'+code+
+  (canonical(code)===canonical(name)?'':'<span>'+name+'</span>')+'</div>'+marker+book(c)+'</div>'+
+  '<h3><button class="open" aria-haspopup="dialog" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3>'+
+  cardFacts(c)+cardTopics(c,fit)+why+forecastPanel(c)+'</article>';
 }
 function controls(){
  const filtered=isPicks()&&section==='discover'?courses.filter(isCandidate):courses;
@@ -209,7 +223,7 @@ function detail(id){
  (c.source?'<small class="source">'+(c.link?'<a href="'+c.link+'" target="_blank" rel="noopener">'+c.source+'</a>':c.source)+'</small>':'')+
  (c.n==null?'':'<h4>How many students chose it?</h4>'+[[c.id,c.n],['Level median',mean]].map(([name,n])=>'<div class="bar"><span>'+name+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
  '<p class="hint">Counts from your imported catalog. These figures do not measure satisfaction.</p>')+summaryBox(c)+'<h4>Private peer comparison</h4><p>'+peerLine(c)+'</p><div class="row links"><button class="text" data-a="peers">My course reviews</button><a href="https://hub.kse.today/electives" target="_blank" rel="noopener">KSE Hub</a></div>',
- '<button class="secondary" data-a="vs" data-k="'+id+'">'+ic('compare')+(vs?'Remove':'Compare')+'</button><button class="primary" data-a="profile">'+ic('tune')+'Edit profile</button>')
+ '<button class="secondary" data-a="vs" data-k="'+id+'">'+ic('compare')+(vs?uiText('Remove from comparison','Вилучити з порівняння'):uiText('Compare','Порівняти'))+'</button><button class="primary" data-a="profile">'+ic('tune')+'Edit profile</button>')
 }
 function compareView(){
  let a=p.vs.map(k=>byId[k]).filter(Boolean);

@@ -77,17 +77,19 @@ function forecastBasis(f){
 }
 function forecastPanel(c,full=false){
  const t=uiText,f=forecastFor(c);
+ if(!f&&!full)return '';
  if(!f)return '<div class="forecastEmpty">'+t('Not enough ratings for a forecast','Замало оцінок для прогнозу')+'</div>';
  const cells=forecastLabels.map(([k,en,uk])=>{
   const pct=f.high[k];
   return '<div class="chance '+k+'"><span>'+t(en,uk)+'</span><b>'+pct+'%</b><i aria-hidden="true"><i style="width:'+pct+'%"></i></i></div>';
  }).join('');
- const note=full?'<p>'+t('Each percentage estimates the chance you would give this course 4 or 5 out of 5. High difficulty and workload mean a challenging course and a lot of work.','Кожен відсоток показує приблизну ймовірність, що ви поставите 4 або 5 балів із 5. Високі значення складності та навантаження означають складний курс і багато роботи.')+'</p><p>'+
+ if(!full)return '<section class="forecast" aria-label="'+t('Estimated chance of a high rating','Імовірність високої оцінки')+'"><div class="chances">'+cells+'</div></section>';
+ const note='<p>'+t('Each percentage estimates the chance you would give this course 4 or 5 out of 5. High difficulty and workload mean a challenging course and a lot of work.','Кожен відсоток показує приблизну ймовірність, що ви поставите 4 або 5 балів із 5. Високі значення складності та навантаження означають складний курс і багато роботи.')+'</p><p>'+
   (f.general?t('There are no close comparisons. These are your usual ratings across subjects, so they may repeat on other courses.','Схожих курсів замало. Це оцінка за вашими звичними відповідями з усіх предметів, тому вона може повторюватися.'):
   (f.local?t('We give more weight to your ratings for courses with related topics or syllabi. ','Більше важать ваші оцінки курсів зі схожими темами чи силабусами. '):'')+
   (f.peer?t('Peer estimates use anonymous groups of at least three students. ','Відгуки враховуються анонімно у групах від трьох студентів. '):''))+
-  t('Estimates are smoothed and rounded to 5 percentage points. They have not yet been validated against future ratings.','Прогнози згладжені й округлені до 5 відсоткових пунктів. Їхню точність ще не перевірено на майбутніх оцінках.')+'</p>':'';
- return '<section class="forecast'+(full?' forecastFull':'')+'"><div class="forecastTitle"><b>'+ (f.general?t('Your baseline','Ваш орієнтир'):t('Your forecast','Ваш прогноз'))+'</b><span>'+t('Chance of 4–5 / 5','Шанс 4–5 із 5')+'</span></div><div class="chances">'+cells+'</div><div class="forecastBasis">'+forecastBasis(f)+'</div>'+note+'</section>';
+  t('Estimates are smoothed and rounded to 5 percentage points. They have not yet been validated against future ratings.','Прогнози згладжені й округлені до 5 відсоткових пунктів. Їхню точність ще не перевірено на майбутніх оцінках.')+'</p>';
+ return '<section class="forecast forecastFull"><div class="forecastTitle"><b>'+ (f.general?t('Your baseline','Ваш орієнтир'):t('Your forecast','Ваш прогноз'))+'</b><span>'+t('Chance of 4–5 / 5','Шанс 4–5 із 5')+'</span></div><div class="chances">'+cells+'</div><div class="forecastBasis">'+forecastBasis(f)+'</div>'+note+'</section>';
 }
 function forecastComparison(){
  return forecastLabels.map(([key,en,uk])=>[uiText('Forecast · ','Прогноз · ')+uiText(en,uk),c=>{
