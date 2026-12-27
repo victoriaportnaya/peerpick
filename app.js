@@ -45,7 +45,7 @@ function toggle(a,k){if(a.includes(k))a.splice(a.indexOf(k),1);else a.push(k)}
 const personalized=()=>hasGoal()||!!picks||p.topics.length||Object.keys(p.past).length||p.taken.length;
 function mask(c){return c.tags[0]}
 const tile=c=>'<span class="tile '+mask(c)+'">'+ic(mask(c),26)+'</span>';
-function book(c){const on=p.saved.includes(c.id);return '<button aria-pressed="'+on+'" class="book '+(on?'on':'')+'" aria-label="'+(on?'Unsave ':'Save ')+c.title+'" data-a="save" data-k="'+c.id+'">'+ic('bookmark',21,on)+'</button>'}
+function book(c){const on=p.saved.includes(c.id);return '<button aria-pressed="'+on+'" class="book '+(on?'on':'')+'" aria-label="'+(on?uiText('Unsave ','Вилучити зі збережених '):uiText('Save ','Зберегти '))+c.title+'" data-a="save" data-k="'+c.id+'">'+ic('bookmark',21,on)+'</button>'}
 const ev=c=>evaluateCourse(c);
 function badge(c){
  const e=ev(c);
@@ -57,7 +57,7 @@ function badge(c){
  return '';
 }
 function facts(c){
- if(picks?.ids.has(c.id))return '<div class="facts"><span>'+ic('book',16)+(c.ects?c.ects+' ECTS':'Credits TBC')+'</span><span>'+ic('discover',16)+(picks.active?'KSE elective':'Round preview')+'</span></div>';
+ if(picks?.ids.has(c.id))return '<div class="facts"><span>'+ic('book',16)+(c.ects?c.ects+' ECTS':'Credits TBC')+'</span><span>'+ic('discover',16)+(picks.active?uiText('KSE elective','Вибірковий курс'):uiText('Round preview','Для планування'))+'</span></div>';
  const items=c.track?[['book',c.ects?c.ects+' ECTS':'Credits TBC'],['person',c.year?'Year '+c.year:'Elective'],['file',c.req.length?c.req.length+' prep topic'+(c.req.length===1?'':'s'):'Check syllabus']]:[['book',c.ects?c.ects+' ECTS':'Credits TBC'],['monitor',c.format],['file',c.grade]];
  return '<div class="facts">'+items.map(([icon,s])=>'<span>'+ic(icon,16)+s+'</span>').join('')+'</div>'
 }
@@ -65,31 +65,99 @@ function card(c,pos){
  const showFit=section==='discover'&&(!!picks||hasGoal());
  const label=showFit?'':badge(c),vs=p.vs.includes(c.id);
  const top=showFit&&(hasGoal()?ev(c).goal?.relevant:isPicks())&&order==='smart'&&pos<3&&ev(c).rank>0;
- const note=showFit?reasons(c,ev(c)):'';
+ const note=showFit?reasons(c,ev(c))+'<span class="readWhy">'+uiText('Why this course?','Чому цей курс?')+' '+ic('down',14)+'</span>':'';
  const marker=top?'<span class="rankLabel">'+ic('magic',13)+'Top '+(pos+1)+'</span>':'';
- return '<article class="card'+(top?' leadPick':'')+'"><div class="row">'+tile(c)+'<div class="coursecode">'+(c.track||c.id)+'<span>'+subjects[mask(c)]+'</span></div>'+marker+book(c)+'</div><h3><button class="open" data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3>'+facts(c)+note+(label?'<div class="badge">'+label+'</div>':'')+'<div class="cardFoot">'+rateLink(c)+'<button class="vs '+(vs?'on':'')+'" data-a="vs" data-k="'+c.id+'" aria-pressed="'+vs+'" aria-label="Compare '+c.title+'"><span class="box">'+(vs?ic('check',14):'')+'</span>Compare</button></div></article>'
+ return '<article class="card'+(top?' leadPick':'')+'"><div class="row">'+tile(c)+'<div class="coursecode">'+(c.track||c.id)+'<span>'+subjectName(mask(c))+'</span></div>'+marker+book(c)+'</div><h3><button class="open" '+(showFit?'aria-haspopup="dialog" title="'+uiText('Why this course?','Чому цей курс?')+'" ':'')+'data-a="detail" data-k="'+c.id+'">'+c.title+'</button></h3>'+facts(c)+note+(label?'<div class="badge">'+label+'</div>':'')+'<div class="cardFoot">'+rateLink(c)+'<button class="vs '+(vs?'on':'')+'" data-a="vs" data-k="'+c.id+'" aria-pressed="'+vs+'" aria-label="'+uiText('Compare ','Порівняти ')+c.title+'"><span class="box">'+(vs?ic('check',14):'')+'</span>'+uiText('Compare','Порівняти')+'</button></div></article>'
 }
 function controls(){
  const filtered=isPicks()&&section==='discover'?courses.filter(isCandidate):courses;
- $('#selects').innerHTML=select('topic','Subject',{'':'All subjects',...Object.fromEntries(Object.entries(subjects).filter(([k])=>filtered.some(c=>c.tags.includes(k))))},f.topic)+select('credits','Credits',{'':'Credits',...Object.fromEntries([...new Set(filtered.map(c=>c.ects).filter(Boolean))].sort((a,b)=>a-b).map(n=>[n,n+' ECTS']))},f.credits)+select('format','Track or format',{'':'All tracks',...Object.fromEntries([...new Set(filtered.filter(c=>section==='saved'||!state.onlyMine||!c.track).map(c=>c.format))].map(v=>[v,v]))},f.format)+'<button class="secondary filtersBtn" data-a="filter">'+ic('tune')+'Filters'+(f.grade||f.fit||f.reviewed||f.format||f.level!==chosenLevel()?' •':'')+'</button>'
+ const t=uiText, q=$('#q'), hint=hasGoal()?t('Search within results','Пошук у добірці'):t('Search by title, track or code','Пошук за назвою, напрямом чи кодом');
+ q.placeholder=hint;q.setAttribute?.('aria-label',hint);
+ const topics=Object.fromEntries(Object.keys(subjects).filter(k=>filtered.some(c=>c.tags.includes(k))).map(k=>[k,subjectName(k)]));
+ const ects=Object.fromEntries([...new Set(filtered.map(c=>c.ects).filter(Boolean))].sort((a,b)=>a-b).map(n=>[n,n+' ECTS']));
+ const advanced=f.grade||f.fit||f.reviewed||f.format||f.level!==(section==='saved'?'all':chosenLevel());
+ const label=t('More filters','Інші фільтри');
+ $('#selects').innerHTML=select('topic',t('Subject','Напрям'),{'':t('All subjects','Усі напрями'),...topics},f.topic)+
+ select('credits',t('Credits','Кредити'),{'':t('Credits','Кредити'),...ects},f.credits)+
+ '<button aria-label="'+label+'" aria-haspopup="dialog" class="secondary filtersBtn '+(advanced?'active':'')+'" data-a="filter">'+ic('tune')+t('Filters','Фільтри')+'</button>';
+}
+// The guide and the goal composer share a language. Nothing here changes a student's selections.
+const uiText=(en,uk)=>goalLocale==='uk'?uk:en;
+const subjectsUK={math:'Математика',ai:'Штучний інтелект',econ:'Економіка та фінанси',data:'Аналіз даних',code:'Компʼютерні науки',business:'Бізнес',psy:'Психологія',science:'Природничі науки',arts:'Гуманітарні науки',policy:'Публічна політика',law:'Право',sec:'Кібербезпека',other:'Інші предмети'};
+const subjectName=k=>uiText(subjects[k],subjectsUK[k]||subjects[k]);
+const skillsUK={prob:'Теорія ймовірностей',lin:'Лінійна алгебра',prog:'Програмування',analysis:'Дійсний аналіз',calc:'Математичний аналіз',multi:'Аналіз багатьох змінних',opt:'Оптимізація I',proof:'Математичні доведення (1 рік)',geo:'Аналітична геометрія',stats:'Математична статистика',diff:'Диференціальні рівняння',sql:'SQL',eng:'Інженерія даних',group:'Теорія груп',ring:'Теорія кілець',micro:'Мікроекономіка',psy:'Вступ до психології'};
+const skillName=k=>uiText(skills[k],skillsUK[k]||skills[k]);
+function guideStep(icon,title,hint,action=''){
+ return '<li><span>'+ic(icon,20)+'</span><div><strong>'+title+'</strong><p>'+hint+'</p>'+action+'</div></li>';
+}
+function showGuide(fresh=false){
+ const t=uiText, signed=!!picks&&inHub(), pending=signed?reviewList().filter(x=>!x.mine).length:0;
+ const title=fresh?t('Welcome to PeerPick','Вітаємо у PeerPick'):t('How to use PeerPick','Як користуватися PeerPick');
+ const lead=signed?(picks.fromRound?
+   (picks.active?t('Your electives are ready. Register in KSE Hub.','Вибіркові курси завантажено. Записуйтеся через KSE Hub.'):
+    t('Registration is closed. You can still plan your electives.','Запис завершено. Ви можете спланувати вибір курсів.')):
+   t('Using the catalog. Check availability in KSE Hub.','Показуємо каталог. Перевірте доступність у KSE Hub.')):
+   t('Explore the catalog now or sign in to use your KSE course history.','Переглядайте каталог або увійдіть, щоб врахувати історію курсів KSE.');
+ const rate=pending?'<button class="text" data-a="rateNext">'+t('Rate past courses','Оцінити курси')+' · '+pending+'</button>':'';
+ const example=t('“I want to become a quant”','«Хочу стати квантом»');
+ const steps=guideStep('magic',t('Describe your goal','Опишіть мету'),
+    t('Try '+example+'. Press Enter to find courses by topic and available syllabi.','Наприклад, '+example+'. Натисніть Enter для пошуку за темами й доступними силабусами.'))+
+  guideStep('bookmark',t('Build a shortlist','Виберіть найцікавіше'),
+    t('Open a course to see why it fits. Bookmark it to save it in this tab, or select Compare on up to three courses.','Відкрийте курс, щоб побачити причини підбору. Закладка збереже його в цій вкладці. Для порівняння виберіть до трьох курсів.'))+
+  guideStep('star',t('Rate past courses anonymously','Анонімно оцініть минулі курси'),
+    t('Rate interest, difficulty, workload and usefulness after the term ends. Only averages from at least three students are public.','Після завершення триместру оцініть цікавість, складність, навантаження й користь. Інші бачать лише середні оцінки від трьох студентів і більше.'),rate);
+ const language='<button class="text" data-a="guideLanguage" data-k="'+(fresh?'welcome':'help')+'">'+t('Українська','English')+'</button>';
+ show(title,'<section class="quickGuide" lang="'+goalLocale+'"><div class="guideIntro"><div>'+ic(signed?'check':'book',18)+lead+'</div>'+language+'</div><ol>'+steps+'</ol></section>',
+    '<button class="secondary" data-a="guideBrowse">'+(signed?t('View courses','До курсів'):t('Browse catalog','До каталогу'))+'</button>'+
+    '<button class="primary" data-a="guideGoal">'+ic('magic',17)+(goal?t('Edit goal','Змінити ціль'):t('Set a goal','Вказати ціль'))+'</button>');
+}
+function focusGoal(){
+ if(section!=='discover')go('discover');
+ if(modal.open)modal.close();
+ $('#goalPanel').scrollIntoView?.({block:'start'});
+ $('#goalInput').focus?.({preventScroll:true});
+ sizeGoal();
+}
+function guideClick(a,k){
+ if(a==='guide')showGuide();
+ if(a==='guideLanguage'){
+  changeLanguage(goalLocale==='en'?'uk':'en');showGuide(k==='welcome');
+  modal.querySelector('[data-a="guideLanguage"]')?.focus?.();
+ }
+ if(a==='guideGoal')focusGoal();
+ if(a==='guideBrowse'){
+  if(section!=='discover')go('discover');
+  if(modal.open)modal.close();
+  $('#listHead').focus?.({preventScroll:true});$('#listHead').scrollIntoView?.({block:'start'});
+ }
 }
 function render(){
  const isHome=section==='discover',short=section==='saved';
- $('#connectButton').textContent=inHub()?'My KSE data':hubConnected?'Login with KSE Hub':'KSE Hub';
- $('#nav').innerHTML=[['discover','Discover','discover'],['saved','Saved','bookmark'],['compare','Compare','compare'],['peers','Peer reviews','peers']].map(([s,title,k])=>'<button data-a="'+s+'" class="'+(section===s?'current':'')+'">'+ic(k,18)+title+(s==='saved'&&p.saved.length?'<small>'+p.saved.length+'</small>':'')+'</button>').join('');
+ const t=uiText;
+ $('#guideButton').innerHTML=ic('info',18)+'<span>'+t('Guide','Підказки')+'</span>';
+ $('#guideButton').setAttribute?.('aria-label',t('How to use PeerPick','Як користуватися PeerPick'));
+ $('#connectButton').textContent=inHub()?t('My KSE data','Мої дані KSE'):hubConnected?t('Login with KSE Hub','Увійти через KSE Hub'):'KSE Hub';
+ $('#profileLabel').textContent=t('My profile','Мій профіль');
+ $('#profileButton').setAttribute?.('aria-label',$('#profileLabel').textContent);
+ $('#importLink').textContent=t('Import courses','Імпортувати курси');
+ $('#exportLink').textContent=t('Export my data','Експортувати дані');
+ $('#heroTitle').textContent=t('Find your electives','Знайдіть вибіркові курси');
+ $('#planLabel').textContent=t('Public study plans','Відкриті навчальні плани');
+ $('#nav').innerHTML=[['discover',t('Discover','Курси'),'discover'],['saved',t('Saved','Збережені'),'bookmark'],['compare',t('Compare','Порівняти'),'compare'],['peers',t('Peer reviews','Відгуки'),'peers']].map(([s,title,k])=>'<button data-a="'+s+'" class="'+(section===s?'current':'')+'">'+ic(k,18)+title+(s==='saved'&&p.saved.length?'<small>'+p.saved.length+'</small>':'')+'</button>').join('');
  $('#hero').hidden=!isHome||!!picks;matchHeader(isHome);
  $('#finder').hidden=!(isHome||short);paintGoal();
- $('#pageTitle').innerHTML=isHome?'':'<h1>'+({saved:'Saved courses',compare:'Compare courses',peers:'Peer reviews'}[section])+'</h1>';
- $('#tune').innerHTML=ic('magic',20)+(personalized()?'Edit my matches':'Personalize matches');
- $('#intro').textContent=hasGoal()?'Explore your goal in the public study plans. Sign in to see electives from your KSE round.':personalized()?'Your profile includes '+p.topics.length+' interest areas, '+Object.keys(p.past).length+' background subjects and '+peers.length+' peer profiles.':'Compare courses by interest, preparation and feedback from classmates.';
- $('#tray').innerHTML=p.vs.length&&(isHome||short)?'<div class="tray">'+ic('compare')+p.vs.length+' of 3 selected<button data-a="compare" class="primary">Compare</button><button class="icon" aria-label="Clear comparison" data-a="unvs">'+ic('cross')+'</button></div>':'';
+ $('#pageTitle').innerHTML=isHome?'':'<h1>'+({saved:t('Saved courses','Збережені курси'),compare:t('Compare courses','Порівняння курсів'),peers:t('Peer reviews','Відгуки студентів')}[section])+'</h1>';
+ $('#tune').innerHTML=ic('tune',17)+(personalized()?t('Edit interests','Мої інтереси'):t('Choose interests','Обрати інтереси'));
+ $('#intro').textContent=hasGoal()?t('Showing public courses for your goal. Sign in to see your KSE electives.','Показуємо курси з відкритих планів. Увійдіть, щоб побачити свої вибіркові KSE.'):t('Sign in to match electives to your KSE course history, or describe your goal below to explore the catalog.','Увійдіть, щоб врахувати свою історію навчання в KSE, або опишіть мету нижче для пошуку в каталозі.');
+ $('#tray').innerHTML=p.vs.length&&(isHome||short)?'<div class="tray">'+ic('compare')+p.vs.length+t(' of 3 selected',' з 3 обрано')+'<button data-a="compare" class="primary">'+t('Compare','Порівняти')+'</button><button class="icon" aria-label="Clear comparison" data-a="unvs">'+ic('cross')+'</button></div>':'';
  $('#special').innerHTML='';hubHeader(isHome);
  if(isHome||short){controls();results()}else if(section==='compare')compareView();else {peerView()}
 }
 function results(){
+ const t=uiText;
  const term=$('#q').value.trim().toLowerCase();
  let list=courses.filter(c=>section==='saved'?p.saved.includes(c.id):isCandidate(c)).filter(c=>
-   (!term||(c.title+' '+c.id+' '+c.format+' '+c.tags.map(t=>subjects[t]).join(' ')).toLowerCase().includes(term))&&
+   (!term||(c.title+' '+c.id+' '+c.format+' '+c.tags.map(k=>subjects[k]+' '+subjectName(k)).join(' ')).toLowerCase().includes(term))&&
    (f.level==='all'||f.level===c.level)&&(!f.topic||c.tags.includes(f.topic))&&(!f.credits||c.ects===+f.credits)&&(!f.format||f.format===c.format)&&(!f.grade||c.grade===f.grade)&&(!f.reviewed||c.source)&&(!f.fit||(c.req.length&&!ev(c).missing.length)));
  const stats=new Map(list.map(c=>[c,ev(c)]));
  if(hasGoal())list=list.filter(c=>!stats.get(c).goal.disallowed&&(!goalOnly||stats.get(c).goal.relevant));
@@ -102,28 +170,28 @@ function results(){
  if(order==='alpha')list.sort((a,b)=>a.title.localeCompare(b.title));
  const clear=term||f.credits||f.topic||f.format||f.grade||f.fit||f.reviewed||f.level!==(section==='saved'?'all':chosenLevel());
  goalReport(list,stats,clear);
- $('#chips').innerHTML=[f.grade,f.reviewed?'With course notes':'',f.fit?'All listed topics covered':''].filter(Boolean).map(k=>'<span class="tag">'+k+'</span>').join('')+(clear?'<button data-a="reset" class="text">Clear filters</button>':'');
- $('#listHead').innerHTML='<h2>'+(section==='saved'?'Your shortlist':hasGoal()&&goalOnly?goalUI[goalLocale].title:isPicks()&&order==='smart'?'Recommended for you':personalized()&&order==='smart'?'Your matches':'Explore courses')+' <span>'+list.length+'</span></h2><div class="order">'+(state.items?.length?select('level','Degree level',levels,f.level):'')+select('order','Sort courses',{smart:personalized()?'Best match':'Featured',...(state.items?.some(x=>x.n!=null)?{pop:'Most students'}:{}),overall:'Highest rated',interest:'Most interesting',difficulty:'Easiest first',credits:'Fewest credits',alpha:'Course name'},order,'sort')+'</div>';
+ $('#chips').innerHTML=[f.format,f.grade,f.reviewed?t('With course notes','З описом підготовки'):'',f.fit?t('All listed topics covered','Усі теми вивчено'):''].filter(Boolean).map(k=>'<span class="tag">'+k+'</span>').join('')+(clear?'<button data-a="reset" class="text">'+goalUI[goalLocale].reset+'</button>':'');
+ $('#listHead').innerHTML='<h2>'+(section==='saved'?t('Your shortlist','Ваш список'):hasGoal()&&goalOnly?goalUI[goalLocale].title:isPicks()&&order==='smart'?t('Recommended for you','Для вас'):personalized()&&order==='smart'?t('Your matches','Ваша добірка'):t('Explore courses','Каталог курсів'))+' <span>'+list.length+'</span></h2><div class="order">'+(state.items?.length?select('level','Degree level',levels,f.level):'')+select('order',t('Sort courses','Сортування'),{smart:personalized()?t('Best match','За відповідністю'):t('Featured','Рекомендовані'),...(state.items?.some(x=>x.n!=null)?{pop:'Most students'}:{}),overall:t('Highest rated','За рейтингом'),interest:t('Most interesting','За цікавістю'),difficulty:t('Easiest first','Спершу легші'),credits:t('Fewest credits','Менше кредитів'),alpha:t('Course name','За назвою')},order,'sort')+'</div>';
  $('#cards').innerHTML=list.slice(0,size).map(card).join('')||(hasGoal()?'<div class="empty"><button class="secondary" data-a="'+(clear?'reset':goalOnly?'goalToggle':'goalClear')+'">'+(clear?goalUI[goalLocale].reset:goalOnly?goalUI[goalLocale].all:goalUI[goalLocale].clear)+'</button></div>':isPicks()&&section==='discover'&&!clear&&!courses.some(isCandidate)?'<div class="empty"><h3>No new electives in this list</h3><p>Check the current round in KSE Hub or explore the catalog for ideas.</p><button class="secondary" data-a="roundView">Explore catalog</button></div>':empty(section==='saved'&&!p.saved.length?'Save courses to revisit them here':'No courses match these filters',section==='saved'&&!p.saved.length?'discover':'reset'));
- $('#more').innerHTML=list.length>size?'<button class="secondary" data-a="more">'+(hasGoal()?goalUI[goalLocale].more:'Show more courses')+' ('+(list.length-size)+')</button>':''
+ $('#more').innerHTML=list.length>size?'<button class="secondary" data-a="more">'+goalUI[goalLocale].more+' ('+(list.length-size)+')</button>':''
 }
 function empty(t,a){return '<div class="empty">'+ic('book',34)+'<h3>'+t+'</h3><button class="secondary" data-a="'+a+'">'+(a==='discover'?'Browse courses':'Reset filters')+'</button></div>'}
 function go(s){section=s;f=emptyFilters();if(s==='saved')f.level='all';size=12;$('#q').value='';modal.close();render();window.scrollTo(0,0)}
 function show(title,body,actions=''){
- modal.innerHTML='<div class="modalTop"><h2 id="modalTitle">'+title+'</h2><button autofocus class="icon" aria-label="Close" data-a="close">'+ic('cross',22)+'</button></div><div class="content">'+body+'</div>'+(actions?'<div class="actions">'+actions+'</div>':'');
+ modal.innerHTML='<div class="modalTop"><h2 id="modalTitle">'+title+'</h2><button autofocus class="icon" aria-label="'+uiText('Close','Закрити')+'" data-a="close">'+ic('cross',22)+'</button></div><div class="content">'+body+'</div>'+(actions?'<div class="actions">'+actions+'</div>':'');
  if(!modal.open)modal.showModal();modal.scrollTop=0;
 }
-function filterBox(){const filtered=isPicks()&&section==='discover'?courses.filter(isCandidate):courses;show('Filter courses',''+(state.items?.length?'<h4>Degree level</h4>'+select('dlevel','Study level',levels,f.level):'')+'<h4>Track or format</h4>'+select('dformat','Class format',{'':'All tracks',...Object.fromEntries([...new Set(filtered.filter(c=>section==='saved'||!state.onlyMine||!c.track).map(c=>c.format))].map(v=>[v,v]))},f.format)+(state.items?.length?'<h4>Assessment</h4>'+select('dgrade','Assessment',{'':'Any assessment',Exam:'Exam','Pass/fail':'Pass/fail'},f.grade):'')+'<div class="checks"><label><input type="checkbox" id="reviewed" '+(f.reviewed?'checked':'')+'>Only courses with preparation notes</label><label><input type="checkbox" id="fit" '+(f.fit?'checked':'')+'>Only courses where I cover all listed topics</label></div><p>Topic coverage uses your profile. Check registration rules in KSE Hub.</p>','<button class="text" data-a="reset">Reset filters</button><button class="primary" data-a="apply">Show courses</button>')}
+function filterBox(){const filtered=isPicks()&&section==='discover'?courses.filter(isCandidate):courses;show(uiText('Filter courses','Фільтри курсів'),''+(state.items?.length?'<h4>'+uiText('Degree level','Рівень освіти')+'</h4>'+select('dlevel','Study level',levels,f.level):'')+'<h4>'+uiText('Track or format','Напрям або формат')+'</h4>'+select('dformat',uiText('Class format','Формат занять'),{'':uiText('All tracks','Усі напрями'),...Object.fromEntries([...new Set(filtered.filter(c=>section==='saved'||!state.onlyMine||!c.track).map(c=>c.format))].map(v=>[v,v]))},f.format)+(state.items?.length?'<h4>'+uiText('Assessment','Контроль')+'</h4>'+select('dgrade','Assessment',{'':uiText('Any assessment','Усі форми контролю'),Exam:'Exam','Pass/fail':'Pass/fail'},f.grade):'')+'<div class="checks"><label><input type="checkbox" id="reviewed" '+(f.reviewed?'checked':'')+'>'+uiText('Only courses with preparation notes','Лише курси з описом підготовки')+'</label><label><input type="checkbox" id="fit" '+(f.fit?'checked':'')+'>'+uiText('Only courses where I cover all listed topics','Лише курси, для яких я вивчив усі вказані теми')+'</label></div><p>'+uiText('Topic coverage uses your profile. Check registration rules in KSE Hub.','Підготовка визначається за вашим профілем. Правила запису перевірте в KSE Hub.')+'</p>','<button class="text" data-a="reset">'+goalUI[goalLocale].reset+'</button><button class="primary" data-a="apply">'+uiText('Show courses','Показати курси')+'</button>')}
 function bullets(c){
  const e=ev(c);
- return c.req.length?'<div class="badges">'+c.req.map(k=>'<span class="tag '+(e.met.includes(k)?'done':'')+'">'+(e.met.includes(k)?ic('check',14):'')+skills[k]+(p.past[k]!=null?' · '+p.past[k]+'/100':'')+'</span>').join('')+'</div>':'<p>Preparation not verified. Check the syllabus in KSE Hub.</p>'
+ return c.req.length?'<div class="badges">'+c.req.map(k=>'<span class="tag '+(e.met.includes(k)?'done':'')+'">'+(e.met.includes(k)?ic('check',14):'')+skillName(k)+(p.past[k]!=null?' · '+p.past[k]+'/100':'')+'</span>').join('')+'</div>':'<p>Preparation not verified. Check the syllabus in KSE Hub.</p>'
 }
 function peerLine(c){let e=ev(c);return e.n?e.yes+' of '+e.n+' similar reviewers would take this course again.':'No matching reviews in your imported files.'}
 function detail(id){
  active=id;const c=byId[id],e=ev(c),vs=p.vs.includes(id);
  const mean=medians[c.level],max=Math.max(c.n,mean)*1.08;
  show(c.title,'<div class="row">'+tile(c)+'<div class="coursecode">'+id+'<span>'+(picks?.ids.has(id)?'KSE elective':levels[c.level]||'Check level')+' · '+c.tags.map(t=>subjects[t]).join(' / ')+'</span></div>'+book(c)+'</div>'+facts(c)+(c.desc?'<p>'+c.desc+'</p>':'')+
- (picks||hasGoal()?'<h4>'+(hasGoal()&&goalLocale==='uk'?'Чому цей курс?':'Why this course?')+'</h4>'+reasons(c,e,true):e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
+ (picks||hasGoal()?'<h4>'+uiText('Why this course?','Чому цей курс?')+'</h4>'+reasons(c,e,true):e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
  electiveSource(c)+'<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c)+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
  (c.source?'<small class="source">'+(c.link?'<a href="'+c.link+'" target="_blank" rel="noopener">'+c.source+'</a>':c.source)+'</small>':'')+
  (c.n==null?'':'<h4>How many students chose it?</h4>'+[[c.id,c.n],['Level median',mean]].map(([name,n])=>'<div class="bar"><span>'+name+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
@@ -166,6 +234,7 @@ function reset(){f=emptyFilters();if(section==='saved')f.level='all';$('#q').val
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-a]');if(!btn)return;
  const {a,k}=btn.dataset;
+ if(a.startsWith('guide'))return guideClick(a,k);
  if(a.startsWith('goal'))return goalClick(a,k);
  inferenceClick(a,k);matchClick(a,k);hubClick(a,k,btn);feedbackClick(a,k,btn).catch(()=>msg('Try again. Your data has not been cleared.'));
  if(['discover','saved','peers','compare'].includes(a))return go(a);
@@ -175,8 +244,8 @@ document.addEventListener('click',async e=>{
  if(a==='reset')reset();
  if(a==='more'){size+=12;results()}
  if(a==='detail')detail(k);
- if(a==='apply'){Object.assign(f,{level:$('#dlevel')?.value||chosenLevel(),format:$('#dformat').value,grade:$('#dgrade')?.value||'',fit:$('#fit').checked,reviewed:$('#reviewed').checked});size=12;modal.close();render()}
- if(a==='save'){toggle(p.saved,k);save();render();if(modal.open)detail(k);else msg(p.saved.includes(k)?'Added to Saved':'Removed from Saved')}
+ if(a==='apply'){Object.assign(f,{level:$('#dlevel')?.value||f.level,format:$('#dformat').value,grade:$('#dgrade')?.value||'',fit:$('#fit').checked,reviewed:$('#reviewed').checked});size=12;modal.close();render()}
+ if(a==='save'){toggle(p.saved,k);save();render();if(modal.open)detail(k);else msg(p.saved.includes(k)?uiText('Added to Saved','Курс збережено'):uiText('Removed from Saved','Вилучено зі збережених'))}
  if(a==='vs')compareId(k);
  if(a==='unvs'){p.vs=[];save();render()}
  if(a==='profile'){draft=structuredClone(p);profile()}

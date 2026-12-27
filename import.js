@@ -106,7 +106,7 @@ if(returningToHub){
 }else render();
 if(typeof window.location!=="undefined"){
  restoreLogin().then(fresh=>{
-  if(inHub()){startPicks();if(fresh)offerReviews(true)}else if(returningToHub)render();
+  if(inHub()){startPicks();if(fresh)showGuide(true)}else if(returningToHub)render();
   return Promise.all([loadRatings(),loadSimilar('match',access?.useTopics===true,!!fresh)]);
  }).catch(()=>{endPicks();render();msg('The course list could not be prepared. Check My KSE data.');});
 }

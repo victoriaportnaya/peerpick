@@ -1,6 +1,14 @@
 // Local goal matching. No network requests, generated HTML from prompts, or shared profile fields.
 const goalStorage='peerpick.goal.1';
 let goal=null,goalLocale='en',goalOnly=true;
+try{if(sessionStorage.getItem('peerpick.lang')==='uk')goalLocale='uk'}catch{}
+function changeLanguage(lang){
+ if(lang!=='uk'&&lang!=='en')return;
+ goalLocale=lang;
+ if(goal)goal.lang=lang;
+ try{sessionStorage.setItem('peerpick.lang',lang)}catch{}
+ storeGoal();render();
+}
 const goalLanguage=text=>/[а-щьюяіїєґ]/iu.test(text)?'uk':'en';
 const goalLabel=(key,lang)=>lang==='uk'?goalAreasUK[key]:subjectTitle(key);
 const goalStop=new Set(('electives picking recommended right someone some specializing considering work advice suggestions вибрати курси допоможи бути карєру професію want love like looking interested help choose take pick suggest recommend courses course elective plan planning studies study start become learn about learning need which should future would working make career improve skills prepare preparing something build after graduation student university understand know beginner into have with from that will what where more than going your also without focus really good better best please this already masters master degree still able next term school college хочеться хочу стати працювати навчитись навчитися навчатись навчатися вміти допоможіть обрати курс вибіркові який мені мене цікавить цікавлять порадь порадьте планую після навчання вивчати вивчити люблю більше майбутньому покращити знання навички робота готуюсь готуюся підготуватися допоможуть будь ласка найкращі університету можу піти вступити куди навчать триместрі щодо').split(' '));
@@ -169,8 +177,8 @@ function goalReport(list,stats,filtered){
  const avoid=[...goal.avoid].slice(0,4).map(k=>goalLabel(k,goalLocale));
  const count=list.filter(c=>stats.get(c)?.goal?.relevant).length;
  const caption=goalLocale==='uk'?'Збігів за ціллю — '+count:count+' goal match'+(count===1?'':'es');
- el.innerHTML='<div class="goalSummary"><b>'+caption+'</b><span>'+[...paths,...focus].join(' · ')+(goal.focus.length||paths.length?'':ui.entry)+'</span>'+
- (avoid.length?'<span class="goalAvoid">'+ui.avoid+' · '+avoid.join(' · ')+'</span>':'')+'</div>'+
+ el.innerHTML='<div class="goalSummary"><b>'+(goalOnly?ui.focus:caption)+'</b><span>'+[...paths,...focus].join(' · ')+(goal.focus.length||paths.length?'':ui.entry)+'</span>'+
+ (avoid.length?'<span class="goalAvoid">'+ui.avoid+' · '+avoid.join(' · ')+'</span>':'')+'<button class="text" data-a="goalEdit">'+ic('tune',14)+(goalLocale==='uk'?'Змінити ціль':'Edit goal')+'</button></div>'+
  (count?'':'<p class="goalAlert">'+(filtered?ui.filtered:ui.none)+'</p>');
 }
 function storeGoal(){
@@ -200,14 +208,16 @@ function applyGoal(text){
  $('#q').value='';f={...emptyFilters(),level:f.level};
  order='smart';size=12;
  render();
- $('#goalPanel').scrollIntoView?.({block:'start'});
+ $('#listHead').focus?.({preventScroll:true});
+ // Show the interpreted goal and the first results together.
+ $('#goalReport').scrollIntoView?.({block:'start'});
 }
 function goalClick(a,k){
+ if(a==='goalEdit')focusGoal();
  if(a==='goalApply')applyGoal($('#goalInput').value);
  if(a==='goalExample'&&goalUI[goalLocale].examples[k])applyGoal(goalUI[goalLocale].examples[k][1]);
  if(a==='goalLanguage'&&(k==='en'||k==='uk')){
-  goalLocale=k;if(goal)goal.lang=k;
-  storeGoal();paintGoal();results();
+  changeLanguage(k);
  }
  if(a==='goalClear'){forgetGoal();order='smart';size=12;render();$('#goalInput').focus?.({preventScroll:true})}
  if(a==='goalToggle'&&goal){goalOnly=!goalOnly;storeGoal();size=12;order='smart';render()}

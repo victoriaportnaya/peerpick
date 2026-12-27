@@ -95,7 +95,19 @@ await test(`
  window.location={hash:'#hub='+'a'.repeat(43),pathname:'/peerpick/'};
  window.history={replaceState(){window.location.hash=''}};
  sessionStorage.setItem(proofName,'example-verifier');
- assert(await restoreLogin());startPicks();offerReviews(true);
+ assert(await restoreLogin());startPicks();showGuide(true);
+ const beforeGuide=cards();
+ assert(modal.open&&modal.innerHTML.includes('Welcome to PeerPick'));
+ assert(modal.innerHTML.includes('Rate past courses · 2'));
+ assert(!modal.innerHTML.includes('secret-for-')&&!modal.innerHTML.includes('SYN403'));
+ guideClick('guideLanguage','welcome');
+ assert(modal.innerHTML.includes('Вітаємо у PeerPick'));
+ assert(modal.innerHTML.includes('Хочу стати квантом'));
+ guideClick('guideGoal');assert(!modal.open);assert(!goal);assert.equal(section,'discover');
+ guideClick('guide');assert(modal.innerHTML.includes('Як користуватися PeerPick'));
+ guideClick('guideLanguage','help');guideClick('guideBrowse');
+ assert.equal(beforeGuide,cards());assert(!modal.open);
+ showGuide();await feedbackClick('rateNext','',{});
  assert(modal.open);assert(modal.innerHTML.includes('Rate a past course'));
  assert.equal((modal.innerHTML.match(/type="radio"/g)||[]).length,20);
  assert(!modal.innerHTML.includes('checked'));assert(modal.innerHTML.includes('Course &lt;one&gt;'));
@@ -120,7 +132,7 @@ await test(`
  await sendRating('SYN402','remove',{});
  assert.equal(reviewList()[1].mine,null);
  access.reviewable.forEach(x=>x.mine=positive);modal.close();offerReviews(true);assert(!modal.open);
- access.reviewable=[];offerReviews(true);assert(!modal.open);assert(!ratingBoard().includes('data-a="rate"'));
+ access.reviewable=[];showGuide(true);assert(!modal.innerHTML.includes('data-a="rateNext"'));modal.close();offerReviews(true);assert(!modal.open);assert(!ratingBoard().includes('data-a="rate"'));
  resetConnection();assert.equal(reviewList().length,0);
  console.log('PASS new sign-in, eligible courses only, skip, save, privacy, edits, removal and no repeat prompts.');
 })()
@@ -266,6 +278,7 @@ test(`
   assert(path.skills.every(isArea));assert(readVector(goalVectors['@'+path.id]));
  }
  for(const k in areas){assert(goalAreasUK[k]);assert(readVector(goalVectors[k]))}
+ const originalIds=ids();
  const english='I want to become a quant. Which electives should I take?';
  const ukrainian='Хочу стати квантом. Які курси варто обрати?';
  applyGoal(english);const ranked=ids();
@@ -279,7 +292,10 @@ test(`
  assert($('#goalReport').innerHTML.includes('Випадкові процеси'));detail(first());assert(modal.innerHTML.includes('Чому цей курс?'));modal.close();
  goalClick('goalToggle');assert(!goalOnly);assert($('#listHead').innerHTML.includes('54'));
  goalClick('goalToggle');assert.deepEqual(ids(),ranked);
- goalClick('goalClear');assert(!sessionStorage.getItem(goalStorage));assert.equal(cards(),baseline);
+ assert(cards().includes('Чому цей курс?'));showGuide();assert(modal.innerHTML.includes('Змінити ціль'));
+ guideClick('guideGoal');assert.equal(goal.text,ukrainian);assert.deepEqual(ids(),ranked);
+ goalClick('goalClear');assert(!sessionStorage.getItem(goalStorage));assert.deepEqual(ids(),originalIds);
+ goalClick('goalLanguage','en');assert.equal(cards(),baseline);
  applyGoal('Хочу вивчати квантову фізику');assert.equal(goal.paths[0].id,'phys');assert.equal(first(),'PP-051');
  applyGoal('I want to launch a startup');assert.equal(first(),'PP-030');
  applyGoal('I want to study machine learning');assert.equal(first(),'PP-005');

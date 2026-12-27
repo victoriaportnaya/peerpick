@@ -27,7 +27,7 @@ function statusText(){
  return 'No group of three similar reviewers yet. Your own favorite topics can still guide your matches.';
 }
 function settingsLink(){
- return '<button class="text tasteLink" data-a="tasteSettings">'+ic('peers',16)+'Similar students</button>';
+ return '<button class="text tasteLink" data-a="tasteSettings">'+ic('peers',16)+uiText('Similar students','Схожі студенти')+'</button>';
 }
 function matchingPanel(){
  if(!inHub())return '';

@@ -12,7 +12,7 @@ const actionable=c=>reviewList().find(x=>x.code===String(c.id).toUpperCase());
 function rateLink(c){
  const r=scoreOf(c),entry=actionable(c);
  if(entry)return '<button class="rateLink" data-a="rate" data-k="'+entry.code+'">'+ic('star',16,!!entry.mine)+(entry.mine?'Edit rating':'Rate course')+'</button>';
- return '<span class="ratingReadOnly">'+ic('star',15,!!r)+(r?r.overall.toFixed(1)+' / 5':'Not yet rated')+'</span>';
+ return '<span class="ratingReadOnly">'+ic('star',15,!!r)+(r?r.overall.toFixed(1)+' / 5':uiText('Not yet rated','Ще без оцінок'))+'</span>';
 }
 function ratingSummary(r){
  return '<div class="scaleBars">'+dimensions.map(([key,label])=>'<div><span>'+label+'</span><i><b style="width:'+20*r[key]+'%"></b></i><strong>'+r[key].toFixed(1)+'</strong></div>').join('')+'</div>';

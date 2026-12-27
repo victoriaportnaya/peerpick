@@ -149,27 +149,30 @@ function contentReason(m,full){
  if(m.semantic){
   const e=m.semantic,title=escapeText(e.f.title);
   const both=e.origin==='syllabus'&&e.target==='syllabus';
-  const short=(both?'Similar syllabus to ':'Similar content to ')+title;
+  const short=(both?uiText('Similar syllabus to ','Подібний силабус · '):uiText('Similar content to ','Схожий зміст · '))+title;
   if(!full&&(!m.lexical||32*e.score>=.5*m.lexical))return short;
   if(full){
+   if(goalLocale==='uk')return short+'. '+(both?'Враховано зміст обох силабусів.':'Враховано доступні матеріали курсів.');
    const reason='Similar to <b>'+title+'</b> · Compared '+evidenceLabel(e.origin)+' for your favorite with '+evidenceLabel(e.target)+' for this course.';
    return reason+(m.lexical?' '+contentReason({...m,semantic:null},false)+'.':'');
   }
  }
  const title=escapeText(m.f.title);
- const label=m.exact.length?m.exact.slice(0,full?3:2).map(subjectTitle).join(', '):m.pair?subjectTitle(m.pair[1])+' connects to '+subjectTitle(m.pair[0]):subjectTitle(m.common);
+ const topic=k=>goalLabel(k,goalLocale)||subjectName(k)||subjectTitle(k);
+ const label=m.exact.length?m.exact.slice(0,full?3:2).map(topic).join(', '):m.pair?topic(m.pair[1])+' ↔ '+topic(m.pair[0]):topic(m.common);
+ if(full&&goalLocale==='uk')return label+' · Зв’язок з улюбленим курсом <b>'+title+'</b> за темами.';
  if(full)return label+' · Related to your favorite <b>'+title+'</b>. Based on '+sourceNames[m.f.source].toLowerCase()+' for your favorite and '+sourceNames[m.source].toLowerCase()+' for this course.';
- return label+' · '+(m.exact.length?'Shared with ':'Related to ')+title;
+ return label+' · '+(m.exact.length?uiText('Shared with ','Спільна тема з '):uiText('Related to ','Пов’язано з '))+title;
 }
 function favoriteStrip(){
- const model=picks?.learned;
- if(!inferenceOn())return '<button class="text" data-a="learned">'+ic('magic',16)+'Find interests from favorites</button>';
- if(!model?.fav.length)return '<div class="autoHint">'+ic('magic',16)+'Rate a course 4 or 5 for interest to get recommendations from its topics. <button class="text" data-a="learned">Details</button></div>';
+ const model=picks?.learned,t=uiText;
+ if(!inferenceOn())return '<button class="text" data-a="learned">'+ic('magic',16)+t('Find interests from favorites','Визначити інтереси за улюбленими курсами')+'</button>';
+ if(!model?.fav.length)return '<div class="autoHint">'+ic('magic',16)+t('Rate a course 4 or 5 for interest to get recommendations from its topics.','Оцініть цікавість курсу на 4 або 5, щоб підбір врахував його теми.')+' <button class="text" data-a="learned">'+t('Details','Докладніше')+'</button></div>';
  const n=model.fav.length,s=model.vectors.filter(e=>e.f.vector.source==='syllabus').length;
  const covered=picks.items.filter(c=>c.semantic?.source==='syllabus').length;
- const detail=s&&covered?s+' with syllabus text · '+covered+' electives with syllabus text':'Works without peer reviews';
- return '<section class="autoStrip"><div class="autoLine"><div><b>'+ic('magic',17)+'From your favorites</b><small>'+n+' favorite'+(n===1?'':'s')+' · '+detail+'</small></div><button class="text" data-a="learned">Review interests</button></div>'+
- '<div class="autoTags">'+(model.active.slice(0,5).map(k=>'<span>'+subjectTitle(k)+'</span>').join('')||(model.vectors.length?'Using course content':'No active topics'))+(model.active.length>5?'<button class="text" data-a="learned">+'+(model.active.length-5)+' more</button>':'')+'</div></section>';
+ const detail=s&&covered?t(s+' with syllabus text · '+covered+' electives with syllabus text','Із силабусами · '+s+' улюблених і '+covered+' вибіркових'):t('Works without peer reviews','Працює і без відгуків');
+ return '<section class="autoStrip"><div class="autoLine"><div><b>'+ic('magic',17)+t('From your favorites','На основі улюблених курсів')+'</b><small>'+t(n+' favorite'+(n===1?'':'s'),'Улюблених · '+n)+' · '+detail+'</small></div><button class="text" data-a="learned">'+t('Review interests','Переглянути інтереси')+'</button></div>'+
+ '<div class="autoTags">'+(model.active.slice(0,5).map(k=>'<span>'+(goalLabel(k,goalLocale)||subjectTitle(k))+'</span>').join('')||(model.vectors.length?'Using course content':'No active topics'))+(model.active.length>5?'<button class="text" data-a="learned">+'+(model.active.length-5)+t(' more',' ще')+'</button>':'')+'</div></section>';
 }
 function showLearned(){
  if(!inHub())return showConnection();

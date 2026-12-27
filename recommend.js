@@ -181,45 +181,51 @@ function reasons(c,e,full=false){
  const add=(icon,txt)=>lines.push('<div>'+ic(icon,15)+'<span>'+txt+'</span></div>');
  if(e.goal?.relevant)add('discover',goalReason(e.goal,full));
  if(e.content)add('magic',contentReason(e.content,full));
- if(e.hits.length)add('magic','Your interest in '+e.hits.map(k=>subjects[k]).join(' and '));
- if(e.met.length)add('check','Background in '+e.met.slice(0,full?5:2).map(k=>skills[k]).join(' and '));
+ if(e.hits.length)add('magic',uiText('Your interest in ','Ваші інтереси · ')+e.hits.map(subjectName).join(uiText(' and ', ' і ')));
+ if(e.met.length)add('check',uiText('Background in ','Підготовка · ')+e.met.slice(0,full?5:2).map(skillName).join(uiText(' and ', ' і ')));
  if((full||!e.content)&&e.history.related?.length){
-  add('book','Related to '+escapeText(e.history.related.slice(0,full?3:1).join(', ')));
+  add('book',uiText('Related to ','З вашої історії · ')+escapeText(e.history.related.slice(0,full?3:1).join(', ')));
  }else if(e.history.tag&&(full||(!e.content&&!e.met.length))){
-  const topic=subjects[e.history.tag],n=e.history.examples.length;
-  add('book',full?'Related '+topic+' courses in your history include '+escapeText(e.history.examples.slice(0,2).join(' and '))+'.':n+' related '+topic+' course'+(n===1?'':'s')+' in your history');
+  const topic=subjectName(e.history.tag),n=e.history.examples.length;
+  add('book',goalLocale==='uk'?topic+' · '+n+' у вашій історії'+(full?' — '+escapeText(e.history.examples.slice(0,2).join(', ')):''):full?'Related '+topic+' courses in your history include '+escapeText(e.history.examples.slice(0,2).join(' and '))+'.':n+' related '+topic+' course'+(n===1?'':'s')+' in your history');
  }
  if(e.personal)add('peers',peerReason(e,full));
  if(e.rating&&(!e.personal||full))add('star','Peer ratings · '+e.rating.overall.toFixed(1)+'/5 summary'+(full?' · '+e.rating.interest.toFixed(1)+' for interest · '+e.rating.usefulness.toFixed(1)+' for usefulness':''));
- if(!lines.length)add('discover','Explore a new subject');
- return '<div class="matchReasons">'+lines.join('')+'</div>';
+ if(!lines.length)add('discover',uiText('Explore a new subject','Новий для вас напрям'));
+ return '<div class="matchReasons">'+(full?lines:lines.slice(0,2)).join('')+'</div>';
 }
 function matchHeader(home){
  const panel=$('#matchPanel');if(!panel)return;
  panel.hidden=!home||!picks;if(panel.hidden){panel.innerHTML='';return}
- const h=picks;
- const source=h.fromRound?escapeText(h.session):h.fromFile?'Imported catalog':'Public study plans';
- const status=h.fromRound?h.active?'Open round':'Round closed':'Preview';
- const info=!roundView?'Browsing the full catalog. This may include mandatory courses.':h.fromRound?(h.active?'Confirm eligibility and places in Hub.':'Preview only. Registration is closed.'):(h.fromFile?'Showing your imported catalog.':'Using public KSE Applied Mathematics plans. Current availability is unconfirmed.');
- const data=h.historyGranted?(h.count?h.count+' course records used. ':'No prior course records. '):'Course history not shared. ';
+ const h=picks,t=uiText;
+ const wasOpen=panel.querySelector?.('details')?.open===true;
+ const source=h.fromRound?escapeText(h.session):h.fromFile?t('Imported catalog','Імпортований каталог'):t('Public study plans','Відкриті навчальні плани');
+ const status=h.fromRound?h.active?t('Open round','Запис відкрито'):t('Round closed','Запис завершено'):t('Preview','Попередній перегляд');
+ const info=!roundView?t('The full catalog may include mandatory courses.','Повний каталог може містити обов’язкові курси.'):h.fromRound?(h.active?t('Check places and enroll in Hub.','Перевіряйте місця й записуйтеся у Hub.'):t('For planning only.','Лише для планування.')):t('Check availability in KSE Hub.','Перевірте доступність у KSE Hub.');
+ const data=h.historyGranted?t(h.count+' course records used','Враховано курсів з історії · '+h.count):t('Course history not shared','Немає доступу до історії курсів');
  const pool=courses.filter(isCandidate);
  const tagged=Object.keys(subjects).filter(k=>k!=='other'&&(p.topics.includes(k)||pool.some(c=>c.tags.includes(k))));
  const common=tagged.filter(k=>!p.topics.includes(k)).sort((a,b)=>(h.topicCourses[b]?.length||0)-(h.topicCourses[a]?.length||0));
  const shown=[...new Set([...p.topics,...common])].slice(0,4);
  const needsGrant=!h.historyGranted||!h.roundGranted;
  const n=pool.filter(c=>scoreOf(c)).length;
- let ratings=reviewStatus==='loading'?'Loading peer ratings…':reviewStatus==='offline'?'Ratings offline':n?n+' courses with ratings':'No public ratings yet';
- const action=needsGrant?'<button class="text" data-a="reconnect">Update Hub access</button>':'';
+ const ratings=reviewStatus==='loading'?t('Loading peer ratings…','Завантажуємо оцінки…'):reviewStatus==='offline'?t('Ratings offline','Оцінки недоступні'):n?t(n+' courses with ratings','Курсів з оцінками · '+n):t('No public ratings yet','Публічних оцінок ще немає');
+ const action=needsGrant?'<button class="text" data-a="reconnect">'+t('Update Hub access','Оновити доступ до Hub')+'</button>':'';
  const available=reviewList(),waiting=available.filter(x=>!x.mine).length;
- const reviewsLink=waiting?'<button class="text" data-a="rateNext">Rate past courses · '+waiting+'</button>':'<button class="text" data-a="peers">'+(available.length?'Your ratings':'Review eligibility')+'</button>';
- const switcher=h.fromRound||state.items?.length?'<button class="text" data-a="roundView">'+(roundView?'Full catalog':'Back to matches')+'</button>':'';
+ const reviewsLink=waiting?'<button class="secondary" data-a="rateNext">'+ic('star',16)+t('Rate past courses','Оцінити курси')+' · '+waiting+'</button>':'<button class="secondary" data-a="peers">'+ic('star',16)+(available.length?t('Your ratings','Мої оцінки'):t('Review eligibility','Умови оцінювання'))+'</button>';
+ const switcher=h.fromRound||state.items?.length?'<button class="text" data-a="roundView">'+(roundView?t('Full catalog','Увесь каталог'):t('Back to matches','До добірки'))+'</button>':'';
  const failed=h.missing.filter(k=>['courses','history','program','electives'].includes(k));
- const partial=failed.length?'<p class="hint">Unavailable in this import · '+failed.map(escapeText).join(', ')+'</p>':'';
+ const partial=failed.length?'<p class="hint">'+t('Unavailable in this import','Недоступно під час імпорту')+' · '+failed.map(escapeText).join(', ')+'</p>':'';
  const warning=access?.warning?'<p role="alert">Check Connected apps in KSE Hub to revoke remaining access.</p>':'';
+ const favorites=h.learned?.fav?.length||0;
+ const stats='<span>'+data+'</span>'+(favorites?'<span>'+t(favorites+' favorite'+(favorites===1?'':'s'),'Улюблених · '+favorites)+'</span>':'')+'<span>'+info+'</span>';
+ const heading=roundView?t('Your elective matches','Ваші вибіркові курси'):t('Course catalog','Каталог курсів');
  panel.innerHTML='<div class="matchHeading"><div><div class="matchSource"><span class="hubDot"></span>KSE Hub · '+source+'<span class="roundStatus '+(h.active?'currentRound':'')+'">'+status+'</span></div>'+
- '<h1>'+(roundView?'Your elective matches':'Course catalog')+'</h1><p>'+data+info+'</p></div><div class="matchTools"><button class="secondary" data-a="connectKse">'+ic('person')+'My KSE data</button><button class="text" data-a="exports">Export my data</button></div></div>'+
- favoriteStrip()+'<div class="interestRow"><b>'+(p.topics.length?'Your picks':'Add interests')+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjects[k]+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+'All interests'+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
- '<div class="matchLinks"><button class="text" data-a="explainMatch">'+ic('info',16)+'How matching works</button><span>'+ratings+'</span>'+settingsLink()+reviewsLink+action+switcher+'</div>'+partial+warning;
+ '<h1>'+heading+'</h1><div class="profileStats">'+stats+'</div></div><div class="matchTools">'+reviewsLink+'<button class="secondary" data-a="connectKse">'+ic('person',16)+t('My KSE data','Мої дані KSE')+'</button></div></div>'+
+ '<div class="matchBar"><details '+(wasOpen?'open':'')+'><summary>'+ic('tune',16)+t('Interests & matching','Інтереси й підбір')+ic('down',15)+'</summary>'+
+ favoriteStrip()+'<div class="interestRow"><b>'+(p.topics.length?t('Your picks','Ваші теми'):t('Add interests','Обрати теми'))+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjectName(k)+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+t('All interests','Усі інтереси')+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
+ '<div class="matchLinks"><button class="text" data-a="explainMatch">'+ic('info',16)+t('How matching works','Як працює підбір')+'</button><span>'+ratings+'</span>'+settingsLink()+'<button class="text" data-a="exports">'+t('Export my data','Експортувати дані')+'</button></div></details>'+
+ '<div class="matchAccess">'+action+switcher+'</div></div>'+partial+warning;
 }
 function explainMatch(){
  if(!picks)return;
