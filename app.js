@@ -219,7 +219,7 @@ function detail(id){
  const mean=medians[c.level],max=Math.max(c.n,mean)*1.08;
  show(c.title,'<div class="row">'+tile(c)+'<div class="coursecode">'+id+'<span>'+(picks?.ids.has(id)?'KSE elective':levels[c.level]||'Check level')+' · '+c.tags.map(t=>subjects[t]).join(' / ')+'</span></div>'+book(c)+'</div>'+facts(c)+(c.desc?'<p>'+c.desc+'</p>':'')+
  (picks||hasGoal()?'<h4>'+uiText('Why this course?','Чому цей курс?')+'</h4>'+reasons(c,e,true):e.hits.length?'<div class="badge">'+ic('magic')+'Matches '+e.hits.map(t=>subjects[t]).join(' and ')+'</div>':'')+
- forecastPanel(c,true)+electiveSource(c)+'<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c)+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
+ forecastPanel(c,true)+electiveSource(c)+(syllabusDetails(c)||'<h4>Suggested preparation'+(c.req.length?' · '+e.met.length+' of '+c.req.length+' recorded':'')+'</h4>'+bullets(c))+requirements(c)+(c.note?'<p>'+c.note+'</p>':'')+
  (c.source?'<small class="source">'+(c.link?'<a href="'+c.link+'" target="_blank" rel="noopener">'+c.source+'</a>':c.source)+'</small>':'')+
  (c.n==null?'':'<h4>How many students chose it?</h4>'+[[c.id,c.n],['Level median',mean]].map(([name,n])=>'<div class="bar"><span>'+name+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
  '<p class="hint">Counts from your imported catalog. These figures do not measure satisfaction.</p>')+summaryBox(c)+'<h4>Private peer comparison</h4><p>'+peerLine(c)+'</p><div class="row links"><button class="text" data-a="peers">My course reviews</button><a href="https://hub.kse.today/electives" target="_blank" rel="noopener">KSE Hub</a></div>',

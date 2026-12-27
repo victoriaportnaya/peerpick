@@ -781,10 +781,55 @@ test(`
  prepGraph(seq,[]);
  assert(seq[1].node.needs.some(x=>seq[0].node.gives.includes(x)));
  assert(seq[3].node.needs.some(x=>seq[2].node.gives.includes(x)));
+ const nested=['Economics I','Economics 2.1'].map(title=>({c:{title},e:{},direct:true}));
+ prepGraph(nested,[]);assert(nested[1].node.needs.some(k=>nested[0].node.gives.includes(k)));
  assert(courseNode({title:'Stochastic Calculus'}).needs.includes('stochastic'));
  assert(courseNode({title:'Advanced Data Engineering'}).needs.includes('eng'));
  assert(!courseNode({title:'Linear Programming'}).gives.includes('prog'));
  resetConnection();
  console.log('PASS ML intent parity, course graph, multi-year order, career links, pin warnings, quotas, sequences and pending records.');
+}
+`);
+
+test(`
+{
+ resetConnection();clearLocalExtras();p=blank();peers=[];averages.clear();state.planned=[];state.onlyMine=false;
+ const fixture=(discipline_code,title,year,term,ects,kind='mandatory',extra={})=>({discipline_code,title,year,term,ects,kind,level:'BA',state:kind==='mandatory'?'planned':'closed',...extra});
+ const plan=[fixture('HD1','Foundation A',2026,1,22),fixture('HD2','Foundation B',2026,2,23),fixture('HD3','Foundation C',2026,3,14),
+ fixture('HS1','Preparation seminar',2027,1,20),fixture('HS2','Study workshop',2027,2,16),fixture('HS3','Final project',2027,3,15)];
+ const rule=(must,nice=[])=>({requirements:{source:'syllabus',must,nice}});
+ const catalog=[
+  fixture('ZZ1','Data tools',2024,1,4,'elective',rule(['code:HS1'],['deep'])),
+  fixture('ZZ1','Data tools',2025,2,4,'elective',rule(['code:HS1'],['deep'])),
+  fixture('ZZ2','Data project',2025,3,5,'elective',rule(['code:ZZ1'])),
+  fixture('ZZ3','Data research',2025,1,4,'elective',rule(['code:HS1'])),
+  fixture('ZZ4','Data report',2025,3,4,'elective',rule(['code:ZZ2'])),
+  fixture('ZZ5','Unknown budget',2025,3,0,'elective')];
+ access={token:'test',expires:Date.now()+600000,data:{plan,program:{level:'BA',graduation:2028},history:[],electives:{open:false,courses:[]},terms:[{type:'term',year:2026,term:1,start:'2026-09-01',end:'2026-12-10'}]},pathPrefs:{first:2026,length:2}};
+ reviewGate={owner:access,status:'open',required:0,own:[]};startPicks();goal=null;picks.excluded=c=>!c.id.startsWith('ZZ');
+ pathCatalog.set(access,{courses:combinedListings(access,catalog),complete:true});
+ const run=()=>buildPath(new Date('2026-12-27T12:00Z')),result=run(),[full,light]=result.years;
+ assert(full.auto&&light.auto);assert.deepEqual(full.termTotals,[22,23,14]);
+ assert.equal(full.total,59);assert.equal(full.suggestions.length,0);
+ assert.deepEqual(light.termTotals,[20,20,20]);assert.equal(light.total,60);
+ assert.deepEqual(light.suggestions.map(x=>[x.c.id,x.planTerm]),[['ZZ1',2],['ZZ2',3]]);
+ assert(light.suggestions[1].priorCourses.includes('Data tools'));
+ assert(light.options.find(x=>x.c.id==='ZZ3').gaps.includes('code:HS1'));
+ assert(!full.options.some(x=>x.c.id==='ZZ3'));
+ assert(!light.suggestions.some(x=>x.c.id==='ZZ4'||x.c.id==='ZZ5'));
+ assert(loadStrip(light).includes('20'));assert(syllabusDetails(light.suggestions[0].c).includes('HS1'));
+ assert.deepEqual(courseNode({title:'Deep Learning',requirements:{source:'syllabus',none:true}}).needs,[]);
+ assert.deepEqual(courseNode({title:'Deep Learning',requirements:{source:'syllabus',must:['prob'],nice:['ml']}}).needs,['prob']);
+ assert.deepEqual(courseNode({title:'Deep Learning',requirements:{source:'title',none:true}}).needs,['ml']);
+ const indexed={history:[],electives:{courses:[{}]}};
+ attachIndex(indexed,{history:[],electives:[rule(['prog'])]});assert.deepEqual(indexed.electives.courses[0].requirements.must,['prog']);
+ const pending=fixture('Q1','Waiting for a seat',2027,3,10,'elective',{state:'requested',wait:1});
+ access.data.history=[pending,{...plan[3],state:'enrolled'}];startPicks();
+ assert.equal(run().years[1].base,51);
+ planPrefs({auto:true,annual:48});assert.equal(run().years[1].suggestions.length,0);
+ planPrefs({pins:{'2-0':'ZZ3'}});const manual=run().years[1].suggestions[0];
+ assert(manual.pinned&&manual.gaps.includes('code:HS1'));
+ resetConnection();
+ console.log('PASS term placement, ECTS, merged fixed courses, waitlist, closed terms, syllabus precedence, pins and same-year chains.');
 }
 `);

@@ -569,3 +569,18 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
 .sequenceDetail{padding:12px 14px;border-radius:12px;background:var(--lilac);font-size:.9rem;margin:14px 0}
 .sequenceDetail p{margin:0 0 4px;overflow-wrap:anywhere}
 .sequenceDetail small{color:var(--dim)}
+
+/* Fixed and suggested ECTS */
+.loadStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,24px);margin:12px 0 7px}
+.loadCell{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 6px;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
+.loadCell span,.loadCell small,.loadNote{color:var(--muted,#656371);font-weight:450;font-size:12px}
+.loadCell>i{display:flex;width:100%;height:7px;background:#eceaf3;border-radius:6px;overflow:hidden;margin-top:3px}
+.loadCell i i:first-child,.loadNote span:first-child:before{background:#6250b7}
+.loadCell i i+i,.loadNote span:nth-child(2):before{background:#1b9787}
+.loadNote{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:12px}
+.loadNote span:nth-child(-n+2):before{display:inline-block;content:"";width:8px;height:8px;border-radius:3px;margin-right:5px}
+#pathForm .pathQuotas[hidden],#annualField[hidden]{display:none}
+#pathForm .autoBalance{display:flex;align-items:center;gap:8px;margin:18px 0 10px}
+#pathForm .autoBalance input{width:18px;height:18px;accent-color:#6250b7}
+#annualField input{max-width:110px;margin-left:10px}
+@media print{.loadStrip,.loadNote{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

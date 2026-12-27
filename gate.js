@@ -24,7 +24,7 @@ function attachIndex(data,index){
  const groups=[[arr(data.history),index.history],[arr(data.electives?.courses),index.electives]];
  if(!groups.every(([items,extras])=>Array.isArray(extras)&&items.length===extras.length))throw Error('Import changed');
  for(const [items,extras] of groups)items.forEach((item,i)=>{
-  for(const k of ['study','semantic'])if(extras[i][k])item[k]=extras[i][k];
+  for(const k of ['study','semantic','requirements'])if(extras[i][k])item[k]=extras[i][k];
  });
 }
 async function loadRatings(){

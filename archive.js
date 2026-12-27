@@ -3,7 +3,7 @@ const listingLabel=slot=>ySpan(slot.year)+' · '+uiText('T','Т')+slot.term;
 const archiveTitle=()=>uiText('Elective archive','Архів вибіркових');
 const archiveEligible=owner=>owner===access&&inHub()&&picks&&!needsReviews();
 function offerLabel(item){
- const c=item.c,slot=c.offers?.[0];
+ const c=item.c,slot=item.offer||c.offers?.[0];
  if(!slot)return pathLabel(item.source);
  return [slot.past?pathLabel('archive'):pathLabel('catalog'),listingLabel(slot),c.otherProgram?uiText('Other program','Інша програма'):''].filter(Boolean).join(' · ');
 }
@@ -60,11 +60,11 @@ function combinedListings(owner,rows){
   const slots=new Map();
   for(const x of sorted){
    const key=yBlock(x.slot.year,x.slot.term);
-   if(!slots.has(key)||x.r.fromRound)slots.set(key,x.slot);
+   if(!slots.has(key)||x.r.fromRound)slots.set(key,{...x.slot,ects:planUnits(x.r.ects),otherProgram:x.otherProgram});
   }
   const offers=[...slots.values()].sort(byRecent);
   courses.push({id,title:escapeText(name.slice(0,210)),ects:planUnits(r.ects),tags:inferTags(id,name),study:usableTopics(r.study)||documentTopics(r),
-   semantic:r.semantic,level:r.level||d.program?.level||'',req:known?.req||[],hintYear:studyInt(known?.year),
+   requirements:sorted.find(x=>x.id===id&&x.norm===norm&&x.r.requirements)?.r.requirements,semantic:r.semantic,level:r.level||d.program?.level||'',req:known?.req||[],hintYear:studyInt(known?.year),
    format:'Check Hub',grade:'Check Hub',offers,otherProgram,aliases:group.map(x=>({id:x.id,name:x.norm}))});
  }
  return courses.sort((a,b)=>byRecent(a.offers[0],b.offers[0])||a.title.localeCompare(b.title));
@@ -194,7 +194,7 @@ function showListing(id){
   return {occupied:!!prev,html:'<option value="'+key+'">'+yName(y.year)+' · '+(prev?t('Replace ','Замінити ')+prev.c.title:t('Empty slot','Вільне місце'))+check+'</option>'};
  })).sort((a,b)=>Number(a.occupied)-Number(b.occupied)).map(x=>x.html).join('');
  show(c.title,'<p class="pathLabel">'+[id,displayECTS(c.ects),c.otherProgram?t('Other program','Інша програма'):''].filter(Boolean).join(' · ')+'</p>'+
-  '<p>'+c.offers.map(listingLabel).join(' · ')+'</p>'+
+  '<p>'+c.offers.map(listingLabel).join(' · ')+'</p>'+syllabusDetails(c)+
   (index?reasons(index.c,index.e,true)+forecastPanel(index.c,true):'')+
   (choices?'<label class="select pathChoices"><select id="archiveSlot" aria-label="'+t('Place in plan','Місце у плані')+'">'+choices+'</select>'+ic('down',15)+'</label>':'<p>'+label+'</p>')+
   '<p class="hint">'+t('Check the next offering in KSE Hub.','Наступний набір перевіряйте в KSE Hub.')+'</p>',

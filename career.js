@@ -125,7 +125,7 @@ function showCareerCourse(path,key){
  const {item:x,k,named}=pick,c=x.c,t=uiText;
  const caption=x.key?yName(x.year)+' · '+t('In this draft','У чернетці'):t('Alternative outside the draft','Варіант поза чернеткою');
  const detail=path.career.quant&&quantUses[k]&&x.e.goal?.use!==k?quantUses[k][goalLocale==='uk'?1:0]:'';
- show(c.title,'<div class="pathLabel">'+caption+' · '+offerLabel(x)+(c.ects?' · '+displayECTS(c.ects):'')+'</div>'+
+ show(c.title,syllabusDetails(c)+'<div class="pathLabel">'+caption+' · '+offerLabel(x)+(c.ects?' · '+displayECTS(c.ects):'')+'</div>'+
   '<p><strong>'+pathwayLabel(k)+'</strong> · '+(named?t('Course title','Назва курсу'):t('Related course topics','Суміжні теми курсу'))+'</p>'+
   (detail?'<p>'+detail+'</p>':'')+(c.desc&&goalLocale==='en'?'<p>'+c.desc+'</p>':'')+
   sequenceDetails(x,path)+

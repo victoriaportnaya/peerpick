@@ -91,6 +91,7 @@ function degreeRecords(d,dates){
   }else{
    if(!entry.year&&year&&!entry.calendar)Object.assign(entry,{year,calendar,term});
    if(!entry.ects)entry.ects=planUnits(x.ects);
+   if(!entry.term&&entry.year===year)entry.term=term;
    if(round&&['planned','registered','record'].includes(entry.kind))entry.kind=kind;
   }
   if(code)codes.set(code,entry);
@@ -125,6 +126,7 @@ function pathPool(d,dates){
  const level=picks.level==='all'?'BA':picks.level;
  function add(c,source){
   if(!codeOK(c.id)||!c.title||codes.has(recordCode(c))||names.has(pathTitle(c))||picks.excluded(c))return;
+  if(level==='BA'&&/\b(?:phd|doctoral|masters)\b/i.test(c.title)&&source!=='round')return;
   if(c.level&&level!==c.level&&source!=='round'&&(source!=='archive'||c.offers))return;
   if(c.aliases?.some(x=>codes.has(x.id)||names.has(x.name)))return;
   if(source==='file'&&c.required){block(c);return}
@@ -164,6 +166,7 @@ function buildPath(now){
   return {year,calendar:dates.first+i,rows,target,reserved,slots:year<dates.current?0:Math.max(0,target-reserved),suggestions:[],gaps:[]};
  });
  const focused=hasGoal()&&(goal.paths.length||goal.focus.length||goal.words.length&&!goal.preferences.length);
+ prepareLoads(years,dates,prefs,d);
  const taken=sequencePath(pool,records,years,dates,prefs,focused);
  const path={dates,years,records,pool,other:records.filter(x=>!x.year),taken,focused};
  path.career=careerMap(path,career);
@@ -195,7 +198,7 @@ function planCourseRow(r){
 }
 function planProposal(x){
  const t=uiText,c=x.c;
- return '<div class="pathRow proposal"><span class="pathMark">'+ic(x.pinned?'bookmark':'magic',17,x.pinned)+'</span><div><button class="pathCourse" data-a="pathInfo" data-k="'+x.key+'">'+c.title+'</button><small>'+[offerLabel(x),planWhy(x)].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(c.ects)+'</span><button class="pathSwap" data-a="pathSwap" data-k="'+x.key+'" aria-label="'+t('Swap ','Замінити ')+c.title+'">'+ic('swap',17)+'<span>'+t('Swap','Замінити')+'</span></button></div>';
+ return '<div class="pathRow proposal"><span class="pathMark">'+ic(x.pinned?'bookmark':'magic',17,x.pinned)+'</span><div><button class="pathCourse" data-a="pathInfo" data-k="'+x.key+'">'+c.title+'</button><small>'+[termLabel(x),x.c.offers?pathLabel(x.offer?.past?'archive':'catalog'):pathLabel(x.source),planWhy(x)].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(c.ects)+'</span><button class="pathSwap" data-a="pathSwap" data-k="'+x.key+'" aria-label="'+t('Swap ','Замінити ')+c.title+'">'+ic('swap',17)+'<span>'+t('Swap','Замінити')+'</span></button></div>';
 }
 function pathYear(y,path){
  const t=uiText,current=y.year===path.dates.current,past=y.year<path.dates.current;
@@ -204,7 +207,7 @@ function pathYear(y,path){
  const learned=displaySkills(y.learned||[])||displaySkills(y.nextSkills||[]);
  const n=rows.length+chosen.length,done=rows.filter(x=>x.kind==='past').length;
  const list=rows.map(planCourseRow).join('');
- const missing=y.slots-chosen.length;
+ const missing=y.auto?0:y.slots-chosen.length;
  const next=!past&&missing>0?path.years[y.year]?.gaps.filter(k=>!y.gaps.includes(k))||[]:[];
  const courseList=rows.length>4&&chosen.length?'<details class="pathRecords"><summary>'+t('Courses in Hub','Курси в Hub')+' · '+rows.length+ic('down',15)+'</summary>'+list+'</details>':list;
  const add=missing>0?'<button class="text pathAdd" data-a="pathSwap" data-k="'+pathKey(y.year,Array.from({length:y.slots},(_,i)=>i).find(i=>!chosen.some(s=>s.key===pathKey(y.year,i))))+'">'+ic('plus',15)+t('Choose another elective','Обрати ще один курс')+'</button>':'';
@@ -214,8 +217,8 @@ function pathYear(y,path){
   '<span class="pathNode">'+(past&&done&&done===n?ic('check',21):y.year)+'</span><span class="pathYearTitle"><strong>'+yName(y.year)+'</strong><small>'+ySpan(y.calendar)+'</small>'+(current?'<em>'+t('Now','Зараз')+'</em>':'')+'</span>'+
   '<span class="pathTopic">'+(learned|| (tags.length?tags.join(' · '):done?t(done+' in past terms','З минулих триместрів · '+done):''))+'</span>'+
   '<span class="pathTotal">'+(n?n+t(n===1?' course':' courses',' курс'+(n%10===1&&n!==11?'':n%10>=2&&n%10<=4&&(n<10||n>20)?'и':'ів')):'')+(subtotal?' · '+displayECTS(subtotal)+(incomplete?'*':''):'')+'</span>'+ic('down',18)+'</summary>'+
-  '<div class="pathBody">'+
-  (!past?'<div class="pathQuotaLine">'+t('Hub electives','Вибіркові в Hub')+' · '+y.reserved+' <span>'+t('Target','Орієнтир')+' · '+y.target+'</span>'+
+  '<div class="pathBody">'+loadStrip(y)+
+  (!past&&!y.auto?'<div class="pathQuotaLine">'+t('Hub electives','Вибіркові в Hub')+' · '+y.reserved+' <span>'+t('Target','Орієнтир')+' · '+y.target+'</span>'+
    (y.target&&y.reserved>=y.target?t('Target reached','Орієнтир досягнуто'):'')+'</div>':'')+
   courseList+
   (chosen.length?'<div class="pathLabel">'+t('Suggested electives','Рекомендовані вибіркові')+'</div>'+chosen.map(planProposal).join(''):'')+
@@ -252,6 +255,8 @@ function pathView(){
  (!onFile?'<button class="text" data-a="pathConnect">'+ic('plus',15)+t('Connect study plan','Додати навчальний план')+'</button>':'')+
  archiveButton()+'<button class="text" data-a="pathSources">'+ic('info',16)+more+'</button></div>'+
  '<div id="archiveStatus">'+archiveProgress(extras)+'</div>'+
+ '<p class="hint">'+(years[0].auto?t('Target · ','Орієнтир · ')+years[0].annual+t(' ECTS/year',' ECTS/рік')+' · '+Number((years[0].annual/3).toFixed(1))+t(' per term',' за триместр')+' · ':'')+
+ t('≈ estimated term','≈ орієнтовний триместр')+'</p>'+
  (!onFile?'':!draft.length?'<small>'+t('Hub returned no study plan courses.','Hub не повернув курсів навчального плану.')+'</small>':'')+
  (path.focused&&!path.pool.some(x=>x.direct)?'<p class="pathNotice">'+t('No direct match for this goal. Try a skill or browse other electives.','Прямих збігів немає. Уточніть навичку або перегляньте інші курси.')+'</p>':'')+
  careerPanel(path)+
@@ -260,15 +265,19 @@ function pathView(){
  '<div class="pathBottom"><span>'+t('Year totals include suggested credits.','Суми за рік включають запропоновані кредити.')+(partial?t(' * Excludes requests and unknown credits.',' * Без заявок і невідомих кредитів.'):'')+'</span></div></section>';
 }
 function pathSettings(path){
- const {dates}=path,t=uiText;
+ const {dates}=path,t=uiText,auto=path.years[0].auto;
  const inputs=Array.from({length:8},(_,j)=>'<label '+(j>=dates.length||j+1<dates.current?'hidden':'')+' id="pathQuota'+j+'">'+yName(j+1)+'<input id="pathN'+j+'" type="number" min="0" max="12" step="1" required value="'+pathCount(access.pathPrefs||{},j+1)+'"></label>').join('');
- show(t('Adjust my path','Налаштувати шлях'),'<div id="pathForm"><div class="planFields"><label>'+t('Entry year','Рік вступу')+'<input type="number" min="2000" max="2099" id="pathFirst" value="'+dates.first+'" required></label><label>'+t('Years of study','Тривалість у роках')+'<input id="pathLength" type="number" min="1" max="8" required value="'+dates.length+'"></label></div><h4>'+t('Electives per year','Вибіркових на рік')+'</h4><div class="planFields pathQuotas">'+inputs+'</div></div><p class="hint">'+t('Counts electives and requests only. Career options stay visible when the year is full.','Враховує лише вибіркові та заявки на них. Варіанти за професією видно і з заповненим планом.')+'</p>',
+ show(t('Adjust my path','Налаштувати шлях'),'<div id="pathForm"><div class="planFields"><label>'+t('Entry year','Рік вступу')+'<input type="number" min="2000" max="2099" id="pathFirst" value="'+dates.first+'" required></label><label>'+t('Years of study','Тривалість у роках')+'<input id="pathLength" type="number" min="1" max="8" required value="'+dates.length+'"></label></div>'+
+ '<label class="autoBalance"><input type="checkbox" id="balancePlan" '+(auto?'checked':'')+'>'+t('Balance by ECTS','Вирівнювати за ECTS')+'</label>'+
+ '<label id="annualField" '+(auto?'':'hidden')+'>'+t('ECTS per year','ECTS на рік')+'<input id="annualECTS" type="number" step="0.5" min="12" max="120" value="'+path.years[0].annual+'"></label>'+
+ '<div id="manualCounts" '+(auto?'hidden':'')+'><h4>'+t('Electives per year','Вибіркових на рік')+'</h4><div class="planFields pathQuotas">'+inputs+'</div></div></div>'+
+ '<p class="hint">'+t('Hub courses stay fixed. Requests in the queue earn no credits.','Курси з Hub зафіксовані. Заявки в черзі не додають кредитів.')+'</p>',
  '<button class="text" data-a="pathReset">'+t('Restore defaults','Початкові значення')+'</button><button class="primary" data-a="pathApply">'+t('Update path','Оновити шлях')+'</button>');
 }
 function pathSources(){
  const t=uiText;
  show(t('Plan sources','Джерела плану'),'<p>'+t('Your courses, choices and study plan come from KSE Hub. A past term confirms enrollment only.','Курси, заявки та навчальний план надходять із KSE Hub. Минулий триместр підтверджує лише зарахування.')+'</p>'+
- '<p>'+t('PeerPick suggests an order using course titles and catalog requirements. Check prerequisites and enrollment in Hub.','PeerPick пропонує послідовність за назвами курсів і вимогами з каталогу. Передумови й запис перевіряйте в Hub.')+'</p>',
+ '<p>'+t('The planner counts fixed credits first. It uses indexed syllabus requirements where available and estimates preparation from the catalog otherwise. Past offerings may change.','Спочатку враховано кредити з плану. Передумови взято з опрацьованих силабусів, а де їх бракує — оцінено за каталогом. Триместри архівних курсів можуть змінитися.')+'</p>',
  '<button class="secondary" data-a="pathConnect">'+t('Study plan access','Доступ до плану')+'</button>'+archiveButton());
 }
 function choosePathOption(path,key){
@@ -333,7 +342,9 @@ function pathAction(a,key){
    if(!el.value||!Number.isInteger(n)||n<0||n>12)return msg(t('Choose 0 to 12 electives.','Вкажіть від 0 до 12 курсів.'));
    counts[i+1]=n;
   }
-  planPrefs({length,first,counts,pins:first===path.dates.first?access.pathPrefs?.pins||{}:{}});
+  const auto=$('#balancePlan').checked,annual=Number($('#annualECTS').value);
+  if(auto&&(!Number.isFinite(annual)||annual<12||annual>120))return msg(t('Enter 12 to 120 ECTS.','Вкажіть від 12 до 120 ECTS.'));
+  planPrefs({length,first,counts,auto,annual,pins:first===path.dates.first?access.pathPrefs?.pins||{}:{}});
   modal.close();return render();
  }
  if(!/^[1-8]-\d{1,2}$/.test(key))return;
@@ -344,7 +355,7 @@ function pathAction(a,key){
  if(a==='pathInfo'&&prev){
   const c=prev.c;
   const desc=c.desc?'<p>'+c.desc+'</p>':'';
-  return show(c.title,'<div class="pathLabel">'+offerLabel(prev)+' · '+displayECTS(c.ects)+'</div>'+sequenceDetails(prev,path)+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
+  return show(c.title,'<div class="pathLabel">'+offerLabel(prev)+' · '+displayECTS(c.ects)+'</div>'+syllabusDetails(c)+sequenceDetails(prev,path)+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
    (prev.gaps.length?'<p>'+t('Suggested preparation','Підготовка')+' · '+prev.gaps.map(prepLabel).join(' · ')+'</p>':'')+
    '<p class="hint">'+t('Confirm availability in KSE Hub.','Перевірте доступність у KSE Hub.')+'</p>',
    (byId[c.id]===c?'<button class="secondary" data-a="detail" data-k="'+c.id+'">'+t('Course details','Про курс')+'</button>':'')+'<button class="primary" data-a="pathSwap" data-k="'+key+'">'+t('Swap','Замінити')+'</button>');
@@ -361,6 +372,10 @@ function pathAction(a,key){
  }
 }
 document.addEventListener('input',e=>{
+ if(e.target.id==='balancePlan'){
+  $('#manualCounts').hidden=e.target.checked;
+  $('#annualField').hidden=!e.target.checked;
+ }
  if(['pathLength','pathFirst'].includes(e.target.id)&&section==='path'&&!needsReviews()){
   const n=studyInt($('#pathLength').value),first=yearInt($('#pathFirst').value),today=pathDates(access.data).today;
   if(n&&first)for(let j=0;j<8;j++)$('#pathQuota'+j).hidden=j>=n||first+j<today;

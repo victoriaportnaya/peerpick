@@ -75,7 +75,7 @@ function buildPicks(data){
   if(!name||!codeOK(id)||ids.has(id)||titles.has(name)||/^PP-\d{3}$/.test(id))continue;
   ids.add(id);titles.add(name);
   const known=knownTitle.get(name);
-  items.push({id,academicYear:yearInt(x.year)||yearInt(round.year),studyYear:studyInt(x.year),title:escapeText(String(x.title).slice(0,210)),ects:x.ects>0&&x.ects<=120?+x.ects:0,
+  items.push({id,term:termNo(x.term)||termNo(round.term),requirements:x.requirements,academicYear:yearInt(x.year)||yearInt(round.year),studyYear:studyInt(x.year),title:escapeText(String(x.title).slice(0,210)),ects:x.ects>0&&x.ects<=120?+x.ects:0,
    level:level==='all'?'BA':level,n:null,format:'Check Hub',grade:'Check Hub',tags:inferTags(id,x.title),
    semantic:x.semantic,study:usableTopics(x.study)||documentTopics(x),req:known?.req||[],source:known?.source,link:known?.link,desc:known?.desc,
    note:known?.note||'Check the syllabus in KSE Hub for prerequisites.'});
