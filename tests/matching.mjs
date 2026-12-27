@@ -592,30 +592,59 @@ await test(`
  console.log('PASS multi-year progression, goals, prerequisite links, dates, credits, sorting, limits, swaps, waitlists, duplicates and incomplete years.');
 
  changeLanguage('en');go('discover');data.program.code='TEST_BA';
+ pathCatalog.delete(access);
  const calls=[],api=requestAPI;
+ const listing=(id,title,year,term,extra={})=>row(id,title,'closed',{year,term,kind:'elective',...extra});
+ let interrupted=true;
  requestAPI=async(url,body,login)=>{
   calls.push({url,body,login});
-  if(url.includes('term=2'))throw Error('Offline');
-  return {courses:[
-   row('AA55','Startup <lab>',undefined,{programs:[['TEST_BA','program_elective']]}),
-   row('AA56','Mandatory course',undefined,{programs:[['TEST_BA','mandatory']]}),
-   row('AA57','Foreign program',undefined,{programs:[['ABC','elective']]}),
-   row('AA58','MA seminar',undefined,{level:'MA',kind:'elective'})]};
+  const page=Number(url.split('page=')[1]);
+  if(page===5&&interrupted)throw Error('Offline');
+  if(page===5)return {page,totalPages:5,nextPage:null,courses:[
+   listing('AA55','Startup <lab>',2024,2),listing('AA55','Startup <lab>',2024,2),
+   listing('AA59','Digital Finance',2023,3),listing('AA59','Digital Finance',2024,1),
+   listing('AA60','Digital Finance',2025,1),listing('AA61','New Numerical Methods',2020,2),
+   listing('CM10','New Numerical Methods',2019,2),listing('AA62','Calculus I',2022,3)
+  ]};
+  return {page,totalPages:5,nextPage:5,courses:[
+   listing('AA55','Startup <lab>',2021,1,{programs:[['TEST_BA','program_elective']]}),
+   listing('AA56','Mandatory course',2022,3,{programs:[['TEST_BA','normative'],['OTHER','elective']]}),
+   listing('AA57','Foreign program',2023,2,{kind:'',programs:[['ABC','elective']]}),
+   listing('AA58','MA seminar',2022,2,{level:'MA'}),
+   listing('BAD1','Future',2099,2),listing('BAD2','Withdrawn',2021,1,{state:'cancelled'}),
+   listing('BAD3','Unknown status',2024,3,{kind:''})]};
  };
- await pathAction('path','');const cat=pathCatalog.get(access);
- assert.equal(calls.length,3);
- assert(calls.every((r,i)=>r.url==='/v1/catalog?year=2026&term='+(i+1)+'&program=TEST_BA'&&r.login&&!r.body));
- assert.equal(cat.courses.length,1);assert.equal(cat.courses[0].title,'Startup &lt;lab&gt;');
- assert(cat.status.includes('Partial'));assert(path().pool.some(x=>x.c.id==='AA55'));
+ await pathAction('path','');let cat=pathCatalog.get(access);
+ assert.equal(calls.length,2);
+ assert(calls.every((r,i)=>r.url==='/v1/catalog?archive=1&page='+(i?5:1)&&r.login&&!r.body));
+ assert(archiveStatus(cat).includes('Partial'));assert(path().pool.some(x=>x.c.id==='AA55'));
+ assert(!path().pool.some(x=>['AA56','AA58','BAD1','BAD2','BAD3'].includes(x.c.id)));
+ assert(cat.courses.some(c=>c.id==='AA57'&&c.otherProgram));
+ interrupted=false;await loadPathCatalog();cat=pathCatalog.get(access);
+ assert.equal(calls.length,3);assert.equal(calls[1].url,calls[2].url);
+ assert(cat.complete&&!cat.failed);assert.equal(cat.total,5);
+ const startup=cat.courses.find(c=>c.id==='AA55');
+ assert.equal(startup.title,'Startup &lt;lab&gt;');
+ assert.deepEqual(startup.offers.map(o=>o.year),[2024,2021]);
+ assert.equal(archiveMatches(cat.courses,'lab',2021,1).length,1);
+ assert.equal(archiveMatches(cat.courses,'AA55',2021,2).length,0);
+ assert.equal(archiveMatches(cat.courses,'AA59')[0].id,'AA60');
+ assert.equal(archiveMatches(cat.courses,'AA59')[0].offers.length,3);
+ assert(!path().pool.some(x=>['AA59','AA61','CM10','AA62'].includes(x.c.id)));
+ const historical=path().pool.find(x=>x.c.id==='AA60');
+ assert(historical&&historical.source==='archive'&&!historical.exact);
+ assert(offerLabel(historical).includes('2025–26'));
+ assert(path().years.some(y=>y.options.some(x=>x.c===startup)));
+ assert(view().includes('Elective archive'));showListing('AA55');assert(modal.innerHTML.includes('2021–22'));modal.close();
  await pathAction('path','');assert.equal(calls.length,3);
- requestAPI=async()=>{throw Error('Offline')};
- await loadPathCatalog(2025);assert.equal(pathCatalog.get(access).courses,cat.courses);
+ console.log('PASS elective archive, retry, aliases, degrees, program rules, year and term filters, repeated offerings and path candidates.');
  reviewGate.status='locked';render();assert(!path());assert(!view());
  reviewGate.status='open';render();
  const original=access;
  let resolve;
  requestAPI=()=>new Promise(done=>{resolve=done});
- const later=loadPathCatalog(2025);
+ pathCatalog.delete(access);
+ const later=loadPathCatalog();
  resetConnection();render();resolve({courses:[row('OLD1','Stale listing')]});await later;
  assert(!view());assert(!pathCatalog.has(original));assert(!sessionStorage.getItem(authRecord));
  requestAPI=api;
@@ -647,7 +676,7 @@ test(`
  access={token:'demo',expires:Date.now()+600000,infer:true,reviewable,data:{history,plan,terms,program:{level:'BA',graduation:2027,name:'Applied Mathematics'},electives:{session:'Round',year:2026,open:false,courses:listings}}};
  reviewGate={owner:access,status:'open',own:reviewable.map(x=>x.course),required:5};
  startPicks();applyGoal('Хочу стати квантом');
- pathCatalog.set(access,{courses:[{id:'ACT999',title:'Actuarial Mathematics',level:'BA',ects:4,tags:['econ'],req:['prob','stats'],studyYear:3}]});
+ pathCatalog.set(access,{courses:combinedListings(access,[core('ACT999','Actuarial Mathematics',2020,3,'closed','elective')]),complete:true});
  go('path');
  const route=()=>buildPath(new Date('2026-12-27T12:00Z'));
  const finalYear=()=>route().years[3];
@@ -663,7 +692,7 @@ test(`
  assert.equal(new Set(journey.priorities.map(x=>x.item.c.id)).size,3);
  assert(journey.priorities.every(pick=>!pick.item.key&&!picks.excluded(pick.item.c)));
  assert(journey.priorities.some(x=>x.item.c.title==='Financial Derivatives'&&x.item.source==='archive'));
- assert(journey.priorities.some(x=>x.item.c.title==='Actuarial Mathematics'&&x.item.source==='catalog'));
+ assert(journey.priorities.some(x=>x.item.c.title==='Actuarial Mathematics'&&x.item.source==='archive'&&offerLabel(x.item).includes('2020–21')));
  assert(journey.priorities.some(x=>x.item.c.title==='Econometrics'));
  assert(journey.gaps.some(s=>s.k==='series'));
  assert(journey.learned.some(s=>s.k==='probability'));

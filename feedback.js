@@ -28,7 +28,7 @@ async function requestAPI(path,body,withLogin=false){
  if(withLogin&&inHub())headers.Authorization='Bearer '+access.token;
  const res=await fetch(service+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(14000)});
  const json=await res.json();
- if(!res.ok)throw new Error(json.error||'Request failed.');
+ if(!res.ok)throw Object.assign(new Error(json.error||'Request failed.'),{status:res.status,retryAfter:Number(json.retryAfter)||0});
  return json
 }
 const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';

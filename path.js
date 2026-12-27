@@ -60,8 +60,8 @@ const planUnits=n=>Number.isFinite(+n)&&+n>0&&+n<=120?+n:0;
 const termNo=n=>[1,2,3].includes(+n)?+n:0;
 const prepSkills=title=>Object.keys(phrases).filter(k=>k!=='proof'&&phrases[k].test(title));
 const pathTitle=c=>canonical(String(c.title||'').replace(/&#39;/g,"'").replace(/&quot;/g,' '));
-const isElective=type=>/elective|optional|вибірков/i.test(type||'')&&!/mandatory|required|compulsor|обов[’'ʼ]?язк/i.test(type||'');
-const isRequired=type=>/mandatory|required|compulsor|^core$|обов[’'ʼ]?язк/i.test(type||'');
+const isElective=type=>/elective|optional|вибірков|^free$/i.test(type||'')&&!/mandatory|required|normative|compulsor|обов[’'ʼ]?язк/i.test(type||'');
+const isRequired=type=>/mandatory|required|normative|compulsor|^core$|обов[’'ʼ]?язк/i.test(type||'');
 const isRequest=x=>x.wait>0||/request|wait|pending/.test(enrollment(x.selection)+' '+enrollment(x.state))||(+x.priority>0&&!/enroll|granted|confirmed/.test(enrollment(x.selection)));
 const pathCount=(prefs,i)=>Number.isInteger(prefs.counts?.[i])&&prefs.counts[i]>=0&&prefs.counts[i]<=12?prefs.counts[i]:3;
 const pathKey=(y,slot)=>y+'-'+slot;
@@ -125,9 +125,11 @@ function pathPool(d,dates){
  const level=picks.level==='all'?'BA':picks.level;
  function add(c,source){
   if(!codeOK(c.id)||!c.title||codes.has(recordCode(c))||names.has(pathTitle(c))||picks.excluded(c))return;
-  if(c.level&&level!==c.level&&source!=='round'&&source!=='archive')return;
+  if(c.level&&level!==c.level&&source!=='round'&&(source!=='archive'||c.offers))return;
+  if(c.aliases?.some(x=>codes.has(x.id)||names.has(x.name)))return;
   if(source==='file'&&c.required){block(c);return}
   block(c);
+  for(const alias of arr(c.aliases)){codes.add(alias.id);names.add(alias.name)}
   const e=ev(c),g=e.goal;
   if(g?.disallowed)return;
   const themes=courseThemes(c);
@@ -137,11 +139,11 @@ function pathPool(d,dates){
   const recommended=studyInt(c.studyYear)||studyInt(c.track&&c.year);
   const stage=recommended||Math.min(dates.length,1+Math.min(2,c.req.length)+(/advanced|capstone|поглиблен/i.test(c.title)?1:0));
   const direct=!!g?.relevant,related=!!g?.supporting;
-  const value=e.rank+(p.saved.includes(c.id)?28:0)+(source==='round'?28:source==='catalog'?14:source==='file'?8:0);
+  const value=e.rank+(p.saved.includes(c.id)?28:0)+(source==='round'?28:source==='catalog'?14:source==='file'?8:0)-(c.otherProgram?14:0);
   pool.push({c,source,e,stage,exact,recommended,direct,related,value,topics:themes.detailed,teaches:prepSkills(c.title).filter(k=>!c.req.includes(k))});
  }
  if(picks.active)for(const c of picks.items)add(c,'round');
- for(const c of arr(pathCatalog.get(access)?.courses))add(c,'catalog');
+ for(const c of arr(pathCatalog.get(access)?.courses))add(c,c.offers?.[0]?.past?'archive':'catalog');
  if(!picks.active)for(const c of picks.items)add(c,'archive');
  for(const c of courses.filter(x=>!x.track&&!picks.ids.has(x.id)))add(c,'file');
  for(const c of courses.filter(x=>x.track))add(c,'reference');
@@ -237,7 +239,7 @@ function planCourseRow(r){
 }
 function planProposal(x){
  const t=uiText,c=x.c;
- return '<div class="pathRow proposal"><span class="pathMark">'+ic(x.pinned?'bookmark':'magic',17,x.pinned)+'</span><div><button class="pathCourse" data-a="pathInfo" data-k="'+x.key+'">'+c.title+'</button><small>'+[pathLabel(x.source),planWhy(x)].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(c.ects)+'</span><button class="pathSwap" data-a="pathSwap" data-k="'+x.key+'" aria-label="'+t('Swap ','Замінити ')+c.title+'">'+ic('swap',17)+'<span>'+t('Swap','Замінити')+'</span></button></div>';
+ return '<div class="pathRow proposal"><span class="pathMark">'+ic(x.pinned?'bookmark':'magic',17,x.pinned)+'</span><div><button class="pathCourse" data-a="pathInfo" data-k="'+x.key+'">'+c.title+'</button><small>'+[offerLabel(x),planWhy(x)].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(c.ects)+'</span><button class="pathSwap" data-a="pathSwap" data-k="'+x.key+'" aria-label="'+t('Swap ','Замінити ')+c.title+'">'+ic('swap',17)+'<span>'+t('Swap','Замінити')+'</span></button></div>';
 }
 function pathYear(y,path){
  const t=uiText,current=y.year===path.dates.current,past=y.year<path.dates.current;
@@ -292,14 +294,14 @@ function pathView(){
  '<div class="pathProgress" style="--years:'+years.length+'">'+progress+'</div></div>'+
  '<div class="pathSource"><span>'+t('Draft only. Enroll in KSE Hub.','Орієнтовний план. Запис у KSE Hub.')+'</span>'+
  (!onFile?'<button class="text" data-a="pathConnect">'+ic('plus',15)+t('Connect study plan','Додати навчальний план')+'</button>':'')+
- '<button class="text" data-a="pathSources">'+ic('info',16)+more+'</button></div>'+
- (extras?.status?'<p class="pathNotice" role="status">'+escapeText(extras.status)+'</p>':'')+
+ archiveButton()+'<button class="text" data-a="pathSources">'+ic('info',16)+more+'</button></div>'+
+ '<div id="archiveStatus">'+archiveProgress(extras)+'</div>'+
  (!onFile?'':!draft.length?'<small>'+t('Hub returned no study plan courses.','Hub не повернув курсів навчального плану.')+'</small>':'')+
  (path.focused&&!path.pool.some(x=>x.direct)?'<p class="pathNotice">'+t('No direct match for this goal. Try a skill or browse other electives.','Прямих збігів немає. Уточніть навичку або перегляньте інші курси.')+'</p>':'')+
  careerPanel(path)+
  '<div class="pathYears">'+years.map(y=>pathYear(y,path)).join('')+'</div>'+
  (path.other.length?'<details class="pathOther"><summary>'+t('Outside these years or undated','Інші роки або без дати')+' · '+path.other.length+'</summary>'+path.other.map(planCourseRow).join('')+'</details>':'')+
- '<div class="pathBottom"><span>'+t('Year totals include suggested credits.','Суми за рік включають запропоновані кредити.')+(partial?t(' * Excludes requests and unknown credits.',' * Без заявок і невідомих кредитів.'):'')+'</span><button class="text" data-a="pathSources">'+t('More KSE courses','Більше курсів KSE')+ic('plus',16)+'</button></div></section>';
+ '<div class="pathBottom"><span>'+t('Year totals include suggested credits.','Суми за рік включають запропоновані кредити.')+(partial?t(' * Excludes requests and unknown credits.',' * Без заявок і невідомих кредитів.'):'')+'</span></div></section>';
 }
 function pathSettings(path){
  const {dates}=path,t=uiText;
@@ -307,54 +309,11 @@ function pathSettings(path){
  show(t('Adjust my path','Налаштувати шлях'),'<div id="pathForm"><div class="planFields"><label>'+t('Entry year','Рік вступу')+'<input type="number" min="2000" max="2099" id="pathFirst" value="'+dates.first+'" required></label><label>'+t('Years of study','Тривалість у роках')+'<input id="pathLength" type="number" min="1" max="8" required value="'+dates.length+'"></label></div><h4>'+t('Electives per year','Вибіркових на рік')+'</h4><div class="planFields pathQuotas">'+inputs+'</div></div><p class="hint">'+t('Counts electives and requests only. Career options stay visible when the year is full.','Враховує лише вибіркові та заявки на них. Варіанти за професією видно і з заповненим планом.')+'</p>',
  '<button class="text" data-a="pathReset">'+t('Restore defaults','Початкові значення')+'</button><button class="primary" data-a="pathApply">'+t('Update path','Оновити шлях')+'</button>');
 }
-function pathSources(path){
+function pathSources(){
  const t=uiText;
- const catalog=pathCatalog.get(access),year=catalog?.year||path.dates.today;
- const options=Array.from({length:4},(_,i)=>path.dates.today+1-i).map(y=>'<option value="'+y+'" '+(year===y?'selected':'')+'>'+ySpan(y)+'</option>').join('');
- show(t('Plan sources','Джерела плану'),'<p>'+t('Hub provides your courses, selections and optional study plan. A past term confirms enrollment, not a passing grade.','Hub надає курси, заявки та, за згодою, навчальний план. Минулий триместр підтверджує зарахування, а не складання іспиту.')+'</p>'+
- '<p>'+t('PeerPick fills open slots using your goal, ratings and preparation. The public catalog draws on KSE Applied Mathematics plans. Future offerings, prerequisites and credits need confirmation in Hub.','PeerPick підбирає решту за метою, оцінками й підготовкою. Відкритий каталог спирається на плани прикладної математики KSE. Звіряйте доступність, вимоги та кредити в Hub.')+'</p>'+
- '<h4>'+t('Add KSE electives','Додати вибіркові KSE')+'</h4><p class="hint">'+t('Use one year of listings as examples for future years. This replaces the previous reference year.','Використати перелік за один рік як орієнтир для наступних. Попередній рік для порівняння буде замінено.')+'</p>'+
- '<label class="select"><select id="pathRefYear" aria-label="'+t('Catalog year','Навчальний рік')+'">'+options+'</select>'+ic('down',16)+'</label>',
- '<button class="secondary" data-a="pathConnect">'+t('Study plan access','Доступ до плану')+'</button><button class="primary" data-a="pathLoad" '+(catalog?.loading?'disabled':'')+'>'+t('Load 3 terms','Додати 3 триместри')+'</button>');
-}
-
-// Optional read-only catalog. Keep returned rows in this signed-in tab and discard stale responses.
-async function loadPathCatalog(year){
- if(!yearInt(year)||!picks||!inHub()||needsReviews())return;
- const owner=access,t=uiText,last=pathCatalog.get(owner);
- if(last?.loading)return;
- pathCatalog.set(owner,{...last,loading:true,status:t('Loading KSE electives…','Завантажуємо вибіркові KSE…')});
- modal.close();pathView();
- const program=pathProgram(owner);
- const records=new Map();let ok=0,partial=false;
- for(const term of [1,2,3]){
-  if(access!==owner||!inHub()||needsReviews())break;
-  try{
-   const out=await requestAPI('/v1/catalog?year='+year+'&term='+term+(program?'&program='+program:''),null,true);
-   if(access!==owner||!inHub()||needsReviews())break;
-   if(!Array.isArray(out.courses))throw Error('Unavailable');
-   ok++;partial||=!!out.partial;
-   for(const r of out.courses){
-    const id=recordCode(r),name=typeof r.title==='string'?r.title.trim():'';
-    if(!codeOK(id)||!name||irrelevant(r)||records.has(id))continue;
-    const relations=arr(r.programs).filter(Array.isArray);
-    const row=program&&relations.find(([k])=>k===program);
-    if(program&&relations.length&&!row)continue;
-    if(!isElective(row?.[1]||r.kind)||(r.level&&r.level!==picks.level&&picks.level!=='all'))continue;
-    const known=knownTitle.get(canonical(name));
-    records.set(id,{id,title:escapeText(name.slice(0,210)),ects:planUnits(r.ects),tags:inferTags(id,name),study:usableTopics(r.study),
-     level:r.level||owner.data.program?.level||'',req:known?.req||[],studyYear:studyInt(known?.year),format:'Check Hub',grade:'Check Hub'});
-   }
-  }catch{partial=true}
- }
- if(access!==owner||!inHub()||needsReviews()){pathCatalog.delete(owner);return}
- const status=ok?ySpan(year)+' · '+t('KSE electives found','Вибіркових KSE знайдено')+' · '+records.size+(partial?t(' · Partial',' · Неповний список'):''):t('Catalog unavailable. Your previous plan is unchanged.','Каталог недоступний. Попередній план збережено.');
- pathCatalog.set(owner,{...last,...(ok?{year,courses:[...records.values()]}:{}),status,loading:false});
- if(section==='path'){
-  // Never change the course behind an open Swap or details dialog.
-  const refresh=()=>{if(access===owner&&section==='path'&&!needsReviews())pathView()};
-  if(modal.open)modal.addEventListener('close',refresh,{once:true});else refresh();
- }
+ show(t('Plan sources','Джерела плану'),'<p>'+t('Your courses, choices and study plan come from KSE Hub. A past term confirms enrollment only.','Курси, заявки та навчальний план надходять із KSE Hub. Минулий триместр підтверджує лише зарахування.')+'</p>'+
+ '<p>'+t('Suggestions use your goal, ratings and preparation, including electives from earlier years. Only the open round shows current enrollment.','Підбір враховує ціль, оцінки й підготовку, зокрема вибіркові минулих років. Запис доступний лише у відкритому наборі.')+'</p>',
+ '<button class="secondary" data-a="pathConnect">'+t('Study plan access','Доступ до плану')+'</button>'+archiveButton());
 }
 function choosePathOption(path,key){
  const t=uiText,y=path.years.find(x=>x.year===+key.split('-')[0]);
@@ -363,7 +322,7 @@ function choosePathOption(path,key){
  if(!Number.isInteger(slot)||slot<0||slot>=y.slots)return;
  const prev=y.suggestions.find(z=>z.key===key);
  const alternatives=y.options.filter(x=>!path.taken.has(x.c.id));
- const choices=alternatives.map(x=>'<option value="'+x.c.id+'">'+x.c.title+' · '+displayECTS(x.c.ects)+' · '+pathLabel(x.source)+'</option>').join('');
+ const choices=alternatives.map(x=>'<option value="'+x.c.id+'">'+x.c.title+' · '+displayECTS(x.c.ects)+' · '+offerLabel(x)+'</option>').join('');
  show(yName(y.year)+' · '+(prev?t('Swap course','Замінити курс'):t('Add elective','Додати вибірковий')),
  (prev?'<p>'+prev.c.title+'</p>':'')+(choices?'<label class="select pathChoices"><select id="pathChoice" aria-label="'+t('Other courses','Інші курси')+'">'+choices+'</select>'+ic('down',15)+'</label><p class="hint">'+t('Includes alternatives outside your goal. Check availability in Hub.','Тут є й курси поза вашою ціллю. Перевірте доступність у Hub.')+'</p>':'<p>'+t('No unused options for this year. Try the KSE catalog.','Інших курсів на цей рік немає. Спробуйте каталог KSE.')+'</p>'),
  (prev?.pinned?'<button class="text" data-a="pathUnpin" data-k="'+key+'">'+t('Auto-pick','Автопідбір')+'</button>':'')+
@@ -376,9 +335,19 @@ function pathAction(a,key){
    applyGoal($('#goalInput').value);if(!goal)return;
   }
   go('path');
-  // Fetch the student's program listings once per Hub session, only on opening My path.
-  if(pathProgram(access)&&!pathCatalog.has(access))return loadPathCatalog(pathDates(access.data).today);
+  if(!pathCatalog.has(access))return loadPathCatalog();
   return;
+ }
+ if(a==='pathArchive')return showArchive();
+ if(a==='pathRetry')return loadPathCatalog();
+ if(a==='pathListing')return showListing(key);
+ if(a==='pathPlace'){
+  const slot=$('#archiveSlot')?.value,path=buildPath();
+  if(!/^[1-8]-\d{1,2}$/.test(slot)||!path)return;
+  const [year,pos]=slot.split('-').map(Number),y=path.years[year-1];
+  if(!y||pos>=y.slots||path.taken.has(key)||!y.options.some(x=>x.c.id===key))return showArchive();
+  planPrefs({pins:{...access.pathPrefs?.pins,[slot]:key}});
+  go('path');return pathAction('pathYear',String(year));
  }
  if(section!=='path')return;
  const t=uiText;
@@ -388,7 +357,6 @@ function pathAction(a,key){
   return;
  }
  if(a==='pathConnect')return showConnection(true,true);
- if(a==='pathLoad')return loadPathCatalog(+$('#pathRefYear').value);
  if(a==='pathPrint'){
   const blocks=[...document.querySelectorAll('.route details')],closed=blocks.filter(x=>!x.open);
   for(const x of closed)x.open=true;
@@ -420,7 +388,7 @@ function pathAction(a,key){
  if(a==='pathInfo'&&prev){
   const c=prev.c;
   const desc=c.desc?'<p>'+c.desc+'</p>':'';
-  return show(c.title,'<div class="pathLabel">'+pathLabel(prev.source)+' · '+displayECTS(c.ects)+'</div>'+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
+  return show(c.title,'<div class="pathLabel">'+offerLabel(prev)+' · '+displayECTS(c.ects)+'</div>'+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
    (prev.gaps.length?'<p>'+t('Suggested preparation','Підготовка')+' · '+prev.gaps.map(skillName).join(' · ')+'</p>':'')+
    '<p class="hint">'+t('Confirm availability in KSE Hub.','Перевірте доступність у KSE Hub.')+'</p>',
    (byId[c.id]===c?'<button class="secondary" data-a="detail" data-k="'+c.id+'">'+t('Course details','Про курс')+'</button>':'')+'<button class="primary" data-a="pathSwap" data-k="'+key+'">'+t('Swap','Замінити')+'</button>');

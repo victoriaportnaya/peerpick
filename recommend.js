@@ -228,7 +228,7 @@ function matchHeader(home){
  '<div class="matchBar"><details '+(wasOpen?'open':'')+'><summary>'+ic('tune',16)+t('Interests & matching','Інтереси й підбір')+ic('down',15)+'</summary>'+
  '<div class="profileStats">'+stats+'</div>'+favoriteStrip()+'<div class="interestRow"><b>'+(p.topics.length?t('Your picks','Ваші теми'):t('Add interests','Обрати теми'))+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjectName(k)+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+t('All interests','Усі інтереси')+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
  '<div class="matchLinks">'+reviewsLink+'<button class="text" data-a="explainMatch">'+ic('info',16)+t('How matching works','Як працює підбір')+'</button><span>'+ratings+'</span>'+settingsLink()+'<button class="text" data-a="exports">'+t('Export my data','Експортувати дані')+'</button></div></details>'+
- '<div class="matchAccess">'+action+switcher+'</div></div>'+partial+warning;
+ '<div class="matchAccess">'+action+archiveButton()+switcher+'</div></div>'+partial+warning;
 }
 function explainMatch(){
  if(!picks)return;

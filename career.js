@@ -106,7 +106,7 @@ function careerPanel(path){
   const why=map.quant&&quantUses[k]?quantUses[k][goalLocale==='uk'?1:0]:'';
   return '<button class="careerOption" data-a="pathCareer" data-k="'+i+'"><span class="careerFocus">'+pathwayLabel(k)+'</span><strong>'+x.c.title+'</strong>'+
     (why?'<span class="careerWhy">'+why+'</span>':'')+
-    '<small>'+source+' · '+pathLabel(x.source)+(x.c.ects?' · '+displayECTS(x.c.ects):'')+(!named?t(' · Related topic',' · Суміжна тема'):'')+'</small></button>';
+    '<small>'+source+' · '+offerLabel(x)+(x.c.ects?' · '+displayECTS(x.c.ects):'')+(!named?t(' · Related topic',' · Суміжна тема'):'')+'</small></button>';
  }).join('');
  return '<section class="career" aria-labelledby="careerHeading"><div class="careerTitle"><h2 id="careerHeading">'+name+'</h2><span>'+t('From your first year','Від першого року')+'</span></div>'+
   '<div class="careerGroups">'+
@@ -115,7 +115,7 @@ function careerPanel(path){
   group('gap',t('Worth adding','Варто додати'),gaps,t('All topics appear in your plan','Усі теми є в плані'))+'</div>'+
   '<details class="careerEvidence"><summary>'+t('See courses by skill','Курси за навичками')+ic('down',15)+'</summary><p>'+t('Course titles indicate exposure. Related syllabus topics are listed separately. A missing topic may have been studied elsewhere.','Орієнтиром є назви курсів. Згадки в матеріалах показано окремо. Деякі теми ви могли вивчати поза цими курсами.')+'</p>'+evidence+'</details>'+
   (action?'<h3 class="careerLead">'+t('Courses to consider','Які курси розглянути')+'</h3><div class="careerOptions">'+action+'</div>':
-   gaps.length?'<p class="careerHint">'+t('No matching course in the available listings. Try another catalog year.','У доступних переліках немає відповідного курсу. Спробуйте інший рік каталогу.')+'</p>':'')+
+   gaps.length?'<p class="careerHint">'+t('No matching course in the listings loaded so far.','Серед завантажених курсів збігів немає.')+'</p>':'')+
   '</section>';
 }
 function showCareerCourse(path,key){
@@ -124,7 +124,7 @@ function showCareerCourse(path,key){
  const {item:x,k,named}=pick,c=x.c,t=uiText;
  const caption=x.key?yName(x.year)+' · '+t('In this draft','У чернетці'):t('Alternative outside the draft','Варіант поза чернеткою');
  const detail=path.career.quant&&quantUses[k]&&x.e.goal?.use!==k?quantUses[k][goalLocale==='uk'?1:0]:'';
- show(c.title,'<div class="pathLabel">'+caption+' · '+pathLabel(x.source)+(c.ects?' · '+displayECTS(c.ects):'')+'</div>'+
+ show(c.title,'<div class="pathLabel">'+caption+' · '+offerLabel(x)+(c.ects?' · '+displayECTS(c.ects):'')+'</div>'+
   '<p><strong>'+pathwayLabel(k)+'</strong> · '+(named?t('Course title','Назва курсу'):t('Related course topics','Суміжні теми курсу'))+'</p>'+
   (detail?'<p>'+detail+'</p>':'')+(c.desc&&goalLocale==='en'?'<p>'+c.desc+'</p>':'')+
   (x.buildsOn?'<p>'+t('Builds on ','Спирається на курс ')+x.buildsOn+'</p>':'')+
