@@ -70,7 +70,7 @@ function hubHeader(home){
  if(picks){el.hidden=true;return}
  if(!el.hidden)el.innerHTML='<div class="line"><span>'+state.items.length+' courses imported</span><button data-a="toggleList" class="text">'+(state.onlyMine?'Include public catalog':'Imported courses only')+'</button></div>';
 }
-function privacy(){show('Your data','<p>Study goals are matched in this tab using career phrases, topics and available syllabus vectors. Clear goal removes the prompt. This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only recognized or selected topics from pasted syllabi are kept. Favorite-based matching uses verified interest scores of 4 or 5 and available subject classifications. It runs in this tab and is never sent to other students. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Students rate four dimensions from 1 to 5. PeerPick checks enrollment and term dates through KSE. This does not verify exam results. A separate pseudonymous identifier per course allows one editable rating. Only averages from at least three verified students are public. No personal names, grades or notes are published. Remove your ratings in Peer reviews.</p><p>For personal recommendations, PeerPick compares your verified favorites and, if enabled, the interests you select. When you choose to help others, a separate set of protected comparison tags is stored with each of your ratings. You can remove these tags in Peer reviews without deleting your ratings. Other students see only combined results for groups of at least three. Grades and notes stay out of matching.</p><p>Once you sign in, your shared Hub records are used automatically to rank electives. The matching runs in this tab. Signing out removes the automatic match context. Your chosen interests, courses you save and data you explicitly apply stay until cleared. GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
+function privacy(){show('Your data','<p>Study goals are matched in this tab using career phrases, topics and available syllabus vectors. Clear goal removes the prompt. This site processes grades, syllabi and peer files locally. Your profile is kept in this browser tab using session storage. Clear your data in My profile, especially on shared devices.</p><p>Only recognized or selected topics from pasted syllabi are kept. Favorite-based matching uses verified interest scores of 4 or 5 and available subject classifications. It runs in this tab and is never sent to other students. Review exports contain your interests, subjects, course history and votes. Share files only with people you trust.</p><p>Students rate four dimensions from 1 to 5. PeerPick checks enrollment and term dates through KSE. This does not verify exam results. A separate pseudonymous identifier per course allows one editable rating. Students with five verified ratings can see averages based on at least three students. No personal names, grades or notes are published. Remove your ratings in Peer reviews.</p><p>For personal recommendations, PeerPick compares your verified favorites and, if enabled, the interests you select. When you choose to help others, a separate set of protected comparison tags is stored with each of your ratings. You can remove these tags in Peer reviews without deleting your ratings. Other students see only combined results for groups of at least three. Grades and notes stay out of matching.</p><p>After five verified course ratings, your shared Hub records are used automatically to rank electives. The matching runs in this tab. Signing out removes the automatic match context. Your chosen interests, courses you save and data you explicitly apply stay until cleared. GitHub Pages hosts the public files. External links open other services with their own privacy policies. PeerPick is an independent project.</p>')}
 async function hubClick(a,k,btn){
  if(a==='hub')openImport();
  if(a==='grades'){draft=structuredClone(p);profile('import')}
@@ -102,11 +102,20 @@ restoreCourses();updateNotes();
 const returningToHub=typeof window.location!=='undefined'&&window.location.hash.startsWith('#hub=');
 if(returningToHub){
  $('#hero').hidden=true;$('#finder').hidden=true;$('#matchPanel').hidden=false;
- $('#matchPanel').innerHTML='<p role="status">Preparing your elective matches…</p>';
+ $('#matchPanel').innerHTML='<p role="status">Checking your KSE courses and previous ratings…</p>';
 }else render();
 if(typeof window.location!=="undefined"){
  restoreLogin().then(fresh=>{
-  if(inHub()){startPicks();if(fresh)showGuide(true)}else if(returningToHub)render();
-  return Promise.all([loadRatings(),loadSimilar('match',access?.useTopics===true,!!fresh)]);
+  render();
+  return checkReviews(!!fresh).then(()=>{if(fresh&&!needsReviews()&&!modal.open)showGuide(true)});
  }).catch(()=>{endPicks();render();msg('The course list could not be prepared. Check My KSE data.');});
 }
+
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&inHub())checkReviews();
+});
+if(typeof window.addEventListener==='function')window.addEventListener('pageshow',e=>{
+ if(e.persisted){
+  clearReviewGate();modal.close();render();checkReviews();
+ }
+});

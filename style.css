@@ -271,3 +271,51 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
  .quickGuide li svg{width:17px}
  dialog:has(.quickGuide) .actions button{font-size:.8rem;padding:0 8px}
 }
+
+/* Verified contribution requirement */
+#reviewGate{max-width:850px;margin:24px auto 48px}
+.gateIntro,.gateList,.guestGuide{background:white;border:1px solid #e2dff3;border-radius:20px;padding:clamp(18px,3vw,30px)}
+.gateIntro{background:linear-gradient(120deg,#efebff,#f4f6ff)}
+.gateWelcome,.gateLabel,.gateActions,.gateTools,.gateRow,.gateRow b,.gateProgress>div,.gatePrivacy{display:flex;align-items:center;gap:9px}
+.gateWelcome,.gateProgress>div,.gateRow{justify-content:space-between}
+.gateWelcome{align-items:flex-start;gap:12px;flex-wrap:wrap-reverse}
+.gateWelcome .goalLanguage{margin-left:auto}
+.gateLabel{font-weight:650;color:#5743ae;font-size:.9rem}
+.gateIntro h1{font-size:clamp(1.5rem,3vw,2.1rem);margin-top:8px;letter-spacing:-.035em}
+.gateIntro p{color:#4e4a63;margin:12px 0 16px}
+.gateProgress{margin:18px 0;color:#3c3067}
+.gateProgress b{color:#5638ca;font-size:1.12rem}
+.gateMeter{margin-top:9px}
+.gateMeter i{background:#d9d4ed;height:9px;flex:1;border-radius:8px}
+.gateMeter i.filled{background:#6744da}
+.gateActions,.gateTools{flex-wrap:wrap;gap:8px 20px}
+.gateTools{margin:14px 0 20px;justify-content:center}
+.gateTools .text,.gateActions .text{font-size:.9rem;min-height:34px}
+.gatePrivacy{font-size:.9rem;align-items:flex-start}
+.gatePrivacy svg{margin-top:3px}
+.gateIntro .gatePrivacy{margin:15px 0 0}
+.gateIntro .gateAlert{padding:12px 15px;color:#7c4818;background:#fff4d9;border:1px solid #f7e2b2;border-radius:12px}
+.gateList{margin:14px 0;padding-block:18px}
+.gateList h2,.gateList summary{font-weight:650;line-height:1.4;font-size:1.16rem}
+.gateList summary{cursor:pointer;color:#54419e}
+.gateRow{width:100%;padding:13px 0;border-top:1px solid var(--line);text-align:left;font-size:1rem}
+.gateRow:first-of-type{margin-top:12px}
+.gateRow span{min-width:0;overflow-wrap:anywhere}
+.gateRow small{display:block;font-size:.88rem;margin-top:2px}
+.gateRow b{color:var(--purple);font-size:.9rem;background:#f4f1ff;border-radius:10px;padding:8px 11px;flex-shrink:0}
+.gateRow:hover b{background:#e6dfff}
+.guestGuide .gateSteps li p{font-size:1rem}
+@media(max-width:600px){
+ #reviewGate{margin:14px auto 30px}
+ .gateWelcome{flex-wrap:wrap;gap:8px}
+ .gateWelcome>div:first-child{flex:1 1 180px}
+ .gateIntro .gateWelcome{display:block;position:relative}
+ .gateIntro .goalLanguage{position:absolute;right:0;top:-5px}
+ .gateIntro h1{margin-top:17px}
+ .gateLabel{max-width:calc(100% - 96px)}
+ .gateRow b{font-size:.875rem;padding:8px}
+ .gateRow b svg{display:none}
+ .gateActions .primary{width:100%;padding-block:9px}
+ .gateActions,.gateTools{justify-content:center;gap:6px 13px}
+ .gateMeter{gap:5px}
+}

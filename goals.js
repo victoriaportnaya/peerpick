@@ -192,6 +192,7 @@ function forgetGoal(){
  $('#goalInput').value='';$('#goalReport').innerHTML='';
 }
 function applyGoal(text){
+ if(needsReviews())return;
  const next=extractGoal(text);
  if(text.trim())goalLocale=goalLanguage(text);
  if(next.error){

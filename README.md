@@ -2,18 +2,24 @@
 
 [Open the elective finder](https://victoriaportnaya.github.io/peerpick/)
 
-PeerPick is an independent, English-language planning tool. It runs as a static site on GitHub Pages with no build step. Open `index.html` locally or serve this directory with a static file server.
+PeerPick is an independent planning tool for KSE students. It runs as a static site on GitHub Pages with no build step. Open `index.html` locally or serve this directory with a static file server.
+
+## Access to PeerPick
+
+Sign in with KSE Hub and rate at least five distinct verified courses from completed terms. Each submission needs all four scores. Existing verified ratings count across sessions. Repeat submissions replace the previous scores for that code. Ratings remain editable and removable. Fewer than five ratings locks the course finder again, including for new students with fewer than five eligible courses. The account, export, privacy and rating controls stay available.
+
+The server checks the student’s stored verified ratings before returning averages, similar-student matches, the elective index or the catalog. The browser waits for confirmation before showing the course finder. Source files and static public plan examples remain public on GitHub Pages.
 
 ## Find courses
 
-1. Choose **Personalize matches** and select interests. Under **Background**, mark the subjects you have studied and optionally add scores out of 100.
+1. Choose **My profile** and select interests. Under **Background**, mark the subjects you have studied and optionally add scores out of 100.
 2. Use **Import courses** to load your own course JSON or an earlier PeerPick HTML snapshot. The importer reads text and does not execute code from the snapshot.
 3. Open a course to check its suggested background against your syllabus. Compare up to three options or save a shortlist.
 4. **Peer reviews** lets signed-in students review eligible courses, edit or delete their ratings and compare published averages. Older peer files stay in a separate private comparison. They cannot unlock a course or change its rank.
 
 ## Automatic matching after KSE Hub sign-in
 
-Choose **Login with KSE Hub**. My courses, Program, Elective round and Timetable are preselected and can be unchecked. By default the Timetable permission reads only the academic calendar. Importing a week of classes requires a separate opt-in. After approval, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
+Choose **Login with KSE Hub**. My courses, Program, Elective round and Timetable are preselected and can be unchecked. By default the Timetable permission reads only the academic calendar. Importing a week of classes requires a separate opt-in. After approval and five verified ratings, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
 
 Enrolled courses are evidence of subject exposure, without a claim that they were passed. Planned and pre-enrolled courses never count as preparation. Existing courses, plans, requests and waiting lists are excluded from new suggestions. Course titles and codes help identify related areas. The interest buttons change the ranking immediately. Scores are an ordering aid and do not estimate a student's grade or enrollment eligibility.
 

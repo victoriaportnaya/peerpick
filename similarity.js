@@ -34,6 +34,7 @@ function matchingPanel(){
  return '<section class="panel tastePanel"><div><h2>Similar students</h2><p>'+statusText()+'</p><p class="fine">Helping others with your preferences is '+(sharing?'on':'off')+'.</p></div><button class="secondary" data-a="tasteSettings">Matching settings</button></section>';
 }
 function contributionChoice(){
+ if(needsReviews())return sharing?'<p class="tasteConsent">'+uiText('Sharing preferences is on. You can turn it off on the rating page.','Поширення інтересів увімкнено. Його можна вимкнути на сторінці оцінювання.')+'</p>':'';
  if(sharing)return '<p class="tasteConsent">'+ic('peers',16)+'Helping similar students · Manage in Peer reviews</p>';
  return '<label class="tasteConsent"><input type="checkbox" id="helpPeers"><span>Use my '+(access?.useTopics?'interests and ':'')+'favorites across my reviews to help similar students. Optional. Turn off in Peer reviews.</span></label>';
 }
@@ -52,7 +53,7 @@ function tasteSettings(){
  '<button class="text" data-a="peers">Peer reviews</button><button class="secondary" data-a="profile">Edit interests</button><button class="primary" data-a="saveTaste">'+(ready?'Apply settings':'Refresh')+'</button>');
 }
 async function loadSimilar(action='match',use=access?.useTopics===true,restore=false){
- if(!inHub())return false;
+ if(!inHub()||(needsReviews()&&action!=='disable'))return false;
  const owner=access,seq=++matchRequest;
  clearTimeout(matchTimer);similar.clear();matchState='loading';
  try{

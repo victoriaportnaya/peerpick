@@ -48,19 +48,21 @@ function offerReviews(fresh=false){
 function reviewDialog(code,sequence=false){
  const list=reviewList(),c=list.find(x=>x.code===code);
  if(!c)return show('Course ratings',list.length?'<p>Only verified past courses can be rated.</p>':reviewEmpty(),'<button class="secondary" data-a="peers">Peer reviews</button>');
- const done=list.filter(x=>x.mine).length;
- const options=list.map(x=>'<option value="'+x.code+'" '+(x.code===code?'selected':'')+'>'+escapeText(x.title)+' · '+x.code+(x.mine?' · Rated':'')+'</option>').join('');
- const picker='<label class="reviewPicker"><span>Course</span><span class="select"><select id="rateWhich" aria-label="Course to rate">'+options+'</select>'+ic('down',16)+'</span></label>';
- const scales=dimensions.map(([k,n,l,r])=>'<fieldset class="scale"><legend>'+n+'</legend><div>'+[1,2,3,4,5].map(v=>'<label><input type="radio" name="'+k+'" value="'+v+'" '+(c.mine?.[k]===v?'checked':'')+'><span>'+v+'</span></label>').join('')+'</div><div class="scaleHint"><small>'+l+'</small><small>'+r+'</small></div></fieldset>').join('');
+ const restricted=needsReviews(), t=uiText, done=restricted?gateCount():list.filter(x=>x.mine).length;
+ const words={interest:['Цікавість','Нецікаво','Дуже цікаво'],difficulty:['Складність','Легко','Дуже складно'],workload:['Навантаження','Низьке','Високе'],usefulness:['Користь','Низька','Висока']};
+ const labels=goalLocale==='uk'?dimensions.map(([k])=>[k,...words[k]]):dimensions;
+ const options=list.map(x=>'<option value="'+x.code+'" '+(x.code===code?'selected':'')+'>'+escapeText(x.title)+' · '+x.code+(x.mine?t(' · Rated',' · Оцінено'):'')+'</option>').join('');
+ const picker='<label class="reviewPicker"><span>'+t('Course','Курс')+'</span><span class="select"><select id="rateWhich" aria-label="'+t('Course to rate','Курс для оцінювання')+'">'+options+'</select>'+ic('down',16)+'</span></label>';
+ const scales=labels.map(([k,n,l,r])=>'<fieldset class="scale"><legend>'+n+'</legend><div>'+[1,2,3,4,5].map(v=>'<label><input type="radio" name="'+k+'" value="'+v+'" '+(c.mine?.[k]===v?'checked':'')+'><span>'+v+'</span></label>').join('')+'</div><div class="scaleHint"><small>'+l+'</small><small>'+r+'</small></div></fieldset>').join('');
  const next=list.some(x=>!x.mine&&!skippedReviews.has(x.code)&&x.code!==code);
- const controls=(c.mine?'<button class="text danger" data-a="removeRating" data-k="'+code+'">Remove rating</button>':'<button class="text" data-a="close">Maybe later</button>')+
- (sequence&&!c.mine&&next?'<button class="secondary" data-a="skipReview" data-k="'+code+'">Skip</button>':'')+
- '<button class="primary" data-a="publishRating" data-k="'+code+'">'+(c.mine?'Update rating':sequence&&next?'Submit &amp; next':'Submit rating')+'</button>';
- show(c.mine?'Edit your rating':'Rate a past course',
- '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+'Enrollment verified · Term ended</span><span>'+done+' of '+list.length+' rated</span></div>'+
- picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+' · Term '+c.term+'</p>'+
- '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>Only averages from 3+ students are shared. Your name stays private.</span></div>'+
- '<div id="tasteContribution">'+contributionChoice()+'</div><details class="reviewNote"><summary>Private note · this tab only</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">Save note only</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
+ const controls=(c.mine?'<button class="text danger" data-a="removeRating" data-k="'+code+'">'+t('Remove rating','Видалити оцінку')+'</button>':'<button class="text" data-a="close">'+(restricted?t('Back','Назад'):t('Maybe later','Пізніше'))+'</button>')+
+ (sequence&&!c.mine&&next?'<button class="secondary" data-a="skipReview" data-k="'+code+'">'+t('Skip','Пропустити')+'</button>':'')+
+ '<button class="primary" data-a="publishRating" data-k="'+code+'">'+(c.mine?t('Update rating','Оновити оцінку'):restricted&&done===reviewMinimum-1?t('Save &amp; unlock','Зберегти й відкрити'):sequence&&next?t('Submit &amp; next','Зберегти й далі'):t('Submit rating','Зберегти оцінку'))+'</button>';
+ show(c.mine?t('Edit your rating','Змініть оцінку'):t('Rate a past course','Оцініть курс'),
+ '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+t('Enrollment verified · Term ended','Зарахування підтверджено · Триместр завершено')+'</span><span>'+done+' / '+(restricted?reviewMinimum:list.length)+'</span></div>'+
+ picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+t(' · Term ',' · Триместр ')+c.term+'</p>'+
+ '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Only averages from 3+ students are shared. Your name stays private.','Інші бачать лише середні оцінки від трьох студентів. Ваше ім’я приховане.')+'</span></div>'+
+ '<div id="tasteContribution">'+contributionChoice()+'</div><details class="reviewNote"><summary>'+t('Private note · this tab only','Приватна нотатка · лише в цій вкладці')+'</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">'+t('Save note only','Зберегти лише нотатку')+'</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
 }
 function rememberNote(code){
  const value=$('#reflection')?.value.trim();
@@ -76,10 +78,11 @@ async function sendRating(code,action,button){
  if(action==='save'){
   for(const [k,title] of dimensions){
    const v=modal.querySelector('input[name="'+k+'"]:checked');
-   if(!v){ratingMessage('Choose a score for '+title.toLowerCase()+'.');modal.querySelector('input[name="'+k+'"]').focus();return}
+   if(!v){ratingMessage(uiText('Choose a score for '+title.toLowerCase()+'.','Оцініть усі чотири критерії.'));modal.querySelector('input[name="'+k+'"]').focus();return}
    scores[k]=Number(v.value);
   }
  }
+ const wasLocked=needsReviews();
  const original=$('#rateMessage'),series=$('#verifiedReview')?.dataset.series==='yes'&&!entry.mine;
  button.disabled=true;
  try{
@@ -88,19 +91,25 @@ async function sendRating(code,action,button){
   if(owner!==access||!inHub())return;
   entry.mine=out.mine;
   if(!out.mine||out.mine.interest<4)delete access.localSyllabi?.[code];
-  learnFavorites();
   if(typeof out.sharing==='boolean')sharing=out.sharing;
   similar.clear();
   try{sessionStorage.setItem(authRecord,JSON.stringify(access))}catch{}
-  const same=modal.open&&original===$('#rateMessage');
-  if(same&&action==='save')rememberNote(code);
-  render();
-  if(same){
-   if(action==='save'&&series)offerReviews();
-   else{modal.close();msg(action==='save'?'Rating saved.':'Rating removed.')}
+  if(modal.open&&original===$('#rateMessage')&&action==='save')rememberNote(code);
+  // Removing a rating must never leave a previously open page visible while rechecking.
+  if(action==='remove'&&gateCount()<=reviewMinimum){
+   reviewGate.status='checking';render();
   }
-  await Promise.all([loadRatings(),loadSimilar()]);
- }catch{if(original===$('#rateMessage'))ratingMessage('Could not confirm your rating. Retry or sign in again to verify eligibility.')}
+  await checkReviews(wasLocked);
+  if(owner!==access||!inHub())return;
+  const same=modal.open&&original===$('#rateMessage');
+  if(wasLocked&&!needsReviews()){
+   if(same)modal.close();
+   if(!modal.open){go('discover');showGuide(true)}
+  }else if(same){
+   if(action==='save'&&series&&reviewGate.status!=='offline')offerReviews();
+   else{modal.close();msg(action==='save'?uiText('Rating saved.','Оцінку збережено.'):uiText('Rating removed.','Оцінку видалено.'))}
+  }
+ }catch{if(original===$('#rateMessage'))ratingMessage(uiText('Could not confirm your rating. Retry or sign in again to verify eligibility.','Не вдалося підтвердити оцінку. Повторіть спробу або увійдіть ще раз.'))}
  finally{button.disabled=false}
 }
 async function deleteLegacy(id){

@@ -14,6 +14,77 @@ for(const [,name] of read('index.html').matchAll(/<script src="\.\/([\w.-]+)(?:\
  vm.runInContext(read(name),ctx,{filename:name});
 }
 const test=script=>vm.runInContext(script,ctx);
+ctx.documentHandler=events.click;
+await test(`
+(async()=>{
+ const oldAPI=requestAPI;
+ const fakeHistory=Array.from({length:7},(_,i)=>({title:'Course '+i,discipline_code:'DEMO'+i,state:'enrolled',year:2024,term:1}));
+ const source={data:{history:fakeHistory,terms:[{}],scopes:['courses','schedule'],electives:{session:'Test round',open:true,courses:[{title:'Applied Stochastic Processes',discipline_code:'MATH200',state:'open_for_enrollment',ects:4}]}},
+ reviewable:fakeHistory.slice(0,6).map(x=>({course:x.discipline_code,year:2024,term:1,proof:'not-a-real-proof',mine:null})),token:'simulated',expires:Date.now()+200000,pendingIndex:'simulated-index'};
+ const marks={interest:4,difficulty:2,workload:3,usefulness:4};
+ let stored=new Map(),reads=0,offline=false,indexCalls=0;
+ const oldQuery=modal.querySelector;
+ modal.querySelector=()=>({value:4});
+ requestAPI=async (path,body,auth)=>{
+  if(path==='/v1/ratings'){
+   if(offline)throw Error('offline');
+   if(auth)reads++;
+   return {minimum:3,verifiedOnly:true,enabled:true,ratings:[],unlocked:stored.size>=5,requiredReviews:5,
+    own:[...stored.entries()].map(([course,v])=>({course,...v}))};
+  }
+  assert(auth);
+  if(path==='/v1/index'){
+   assert(stored.size>=5);assert.equal(body.pendingIndex,'simulated-index');indexCalls++;
+   return {history:fakeHistory.map(()=>({})),electives:[{semantic:{source:'syllabus',v:goalVectors['@quant']}}]};
+  }
+  if(path==='/v1/personal'){assert(stored.size>=5);return {matches:[],minimum:3,sharing:false}}
+  assert.equal(path,'/v1/review');assert.equal(body.proof,'not-a-real-proof');
+  if(body.action==='remove')stored.delete(body.course);else stored.set(body.course,body.scores);
+  return {mine:stored.get(body.course)||null};
+ };
+ await checkReviews();
+ assert(needsReviews());assert($('#finder').hidden);assert(!$('#cards').innerHTML);
+ assert($('#reviewGate').innerHTML.includes('Sign in with KSE Hub'));
+ const click=a=>documentHandler({target:{closest(){return {dataset:{a}}}}});
+ await click('profile');assert(!modal.open);
+ access=structuredClone(source);
+ access.reviewable.forEach(r=>r.mine=marks);
+ state.myRatings={fake:marks};
+ await checkReviews(true);
+ assert(needsReviews());assert.equal(gateCount(),0);
+ assert(!$('#reviewGate').innerHTML.includes('DEMO6'));assert(!$('#reviewGate').innerHTML.includes('not-a-real-proof'));
+ assert(!$('#cards').innerHTML);
+ await click('saved');assert($('#finder').hidden);
+ applyGoal('I want to become a quant');assert(!hasGoal());
+ assert.equal(indexCalls,0);
+ access.reviewable=access.reviewable.slice(0,2);render();assert($('#reviewGate').innerHTML.includes('fewer than 5'));
+ access=structuredClone(source);
+ for(let i=0;i<3;i++)stored.set('DEMO'+i,marks);
+ await checkReviews();assert(needsReviews());assert.equal(gateCount(),3);
+ assert($('#reviewGate').innerHTML.includes('3 / 5'));
+ await gateAction('accessLang','uk',{});assert($('#reviewGate').innerHTML.includes('Оцінено курсів'));
+ reviewDialog('DEMO3',true);assert(modal.innerHTML.includes('Цікавість'));
+ await sendRating('DEMO3','save',{});assert.equal(gateCount(),4);assert(needsReviews());
+ await sendRating('DEMO3','save',{});assert.equal(gateCount(),4);assert(needsReviews());
+ reviewDialog('DEMO4',true);await sendRating('DEMO4','save',{});
+ assert(!needsReviews());assert.equal(gateCount(),5);assert.equal(indexCalls,1);assert(picks);
+ assert($('#cards').innerHTML.includes('Applied Stochastic Processes'));assert(!$('#finder').hidden);
+ assert(modal.innerHTML.includes('Вітаємо у PeerPick'));modal.close();
+ applyGoal('Хочу стати квантом');assert(hasGoal());
+ await checkReviews();assert.equal(indexCalls,1);
+ await sendRating('DEMO4','remove',{});
+ assert(needsReviews());assert.equal(gateCount(),4);assert($('#finder').hidden);assert(!$('#cards').innerHTML);
+ offline=true;await checkReviews();assert(needsReviews());assert($('#reviewGate').innerHTML.includes('Не вдалося'));
+ offline=false;stored.set('DEMO4',marks);await checkReviews();assert(!needsReviews());
+ resetConnection();render();assert(needsReviews());assert.equal(gateCount(),0);assert(!$('#cards').innerHTML);
+ sessionStorage.removeItem('peerpick.lang');goalLocale='en';delete state.myRatings;
+ requestAPI=oldAPI;modal.querySelector=oldQuery;modal.close();
+ console.log('PASS verified user access gate, guests, duplicate edits, progress, offline, index release, removal and logout.');
+})()
+`);
+// Exercise the existing independent ranker and form tests in an unlocked UI fixture.
+// The preceding integration test exercises the real gate without any overrides.
+test('needsReviews=()=>false;render()');
 test(`
 const row=(discipline_code,title,state='open_for_enrollment',extra={})=>({discipline_code,title,state,ects:4,...extra});
 const records=[row('MATH100','Probability and Measure','enrolled'),row('MATH101','Real Analysis','completed'),
@@ -87,7 +158,7 @@ await test(`
  requestAPI=async(path,body,signed)=>{
   if(path==='/v1/redeem')return fresh;
   if(path==='/v1/personal')return {matches:[],minimum:3,sharing:false};
-  if(path==='/v1/ratings')return {verifiedOnly:true,minimum:3,enabled:true,ratings:[]};
+  if(path==='/v1/ratings')return {verifiedOnly:true,minimum:3,enabled:true,ratings:[],unlocked:true,requiredReviews:5,own:[...Array.from({length:5},(_,i)=>({course:'OLD'+i,interest:3,difficulty:3,workload:3,usefulness:3})),...access.reviewable.filter(x=>x.mine).map(x=>({course:x.course,...x.mine}))]};
   assert.equal(path,'/v1/review');assert(signed);
   saved=body;return {mine:body.scores||null};
  };

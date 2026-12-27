@@ -91,6 +91,7 @@ function guideStep(icon,title,hint,action=''){
  return '<li><span>'+ic(icon,20)+'</span><div><strong>'+title+'</strong><p>'+hint+'</p>'+action+'</div></li>';
 }
 function showGuide(fresh=false){
+ if(needsReviews())return gateHelp();
  const t=uiText, signed=!!picks&&inHub(), pending=signed?reviewList().filter(x=>!x.mine).length:0;
  const title=fresh?t('Welcome to PeerPick','Вітаємо у PeerPick'):t('How to use PeerPick','Як користуватися PeerPick');
  const lead=signed?(picks.fromRound?
@@ -141,6 +142,9 @@ function render(){
  $('#profileButton').setAttribute?.('aria-label',$('#profileLabel').textContent);
  $('#importLink').textContent=t('Import courses','Імпортувати курси');
  $('#exportLink').textContent=t('Export my data','Експортувати дані');
+ if(needsReviews())return renderGate();
+ $('#reviewGate').hidden=true;$('#reviewGate').innerHTML='';
+ for(const id of ['nav','profileButton','tune','importLink'])$('#'+id).hidden=false;
  $('#heroTitle').textContent=t('Find your electives','Знайдіть вибіркові курси');
  $('#planLabel').textContent=t('Public study plans','Відкриті навчальні плани');
  $('#nav').innerHTML=[['discover',t('Discover','Курси'),'discover'],['saved',t('Saved','Збережені'),'bookmark'],['compare',t('Compare','Порівняти'),'compare'],['peers',t('Peer reviews','Відгуки'),'peers']].map(([s,title,k])=>'<button data-a="'+s+'" class="'+(section===s?'current':'')+'">'+ic(k,18)+title+(s==='saved'&&p.saved.length?'<small>'+p.saved.length+'</small>':'')+'</button>').join('');
@@ -154,6 +158,7 @@ function render(){
  if(isHome||short){controls();results()}else if(section==='compare')compareView();else {peerView()}
 }
 function results(){
+ if(needsReviews())return;
  const t=uiText;
  const term=$('#q').value.trim().toLowerCase();
  let list=courses.filter(c=>section==='saved'?p.saved.includes(c.id):isCandidate(c)).filter(c=>
@@ -234,6 +239,7 @@ function reset(){f=emptyFilters();if(section==='saved')f.level='all';$('#q').val
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-a]');if(!btn)return;
  const {a,k}=btn.dataset;
+ if(needsReviews()&&(!accountActions.has(a)||a.startsWith('access')||a==='guide'))return gateAction(a,k,btn);
  if(a.startsWith('guide'))return guideClick(a,k);
  if(a.startsWith('goal'))return goalClick(a,k);
  inferenceClick(a,k);matchClick(a,k);hubClick(a,k,btn);feedbackClick(a,k,btn).catch(()=>msg('Try again. Your data has not been cleared.'));
@@ -271,6 +277,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
  const x=e.target,k=x.id,v=x.value;
+ if(needsReviews()&&k!=='rateWhich')return;
  if(k in f&&Object.hasOwn(f,k)){f[k]=v;size=12;render()}
  if(k==='order'){order=v;size=12;results()}
  if(k==='add'&&v)compareId(v);

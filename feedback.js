@@ -28,19 +28,9 @@ async function requestAPI(path,body,withLogin=false){
  if(!res.ok)throw new Error(json.error||'Request failed.');
  return json
 }
-async function loadRatings(){
- const seq=++lastLoad;
- try{
-  const data=await requestAPI('/v1/ratings');
-  if(seq!==lastLoad)return;
-  if(data.verifiedOnly!==true||data.minimum<3)throw Error('Verified ratings unavailable.');
-  averages=new Map(data.ratings.filter(o=>o&&codeOK(o.course)&&metrics.every(([k])=>Number.isFinite(o[k])&&o[k]>=1&&o[k]<=5)).map(o=>[o.course,o]));
-  reviewStatus='ready';hubConnected=data.enabled===true;contact=data.contact||'';
- }catch{if(seq===lastLoad){reviewStatus='offline';averages=new Map()}}
- if(seq===lastLoad)render()
-}
 const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';
 function resetConnection(){
+ clearReviewGate();
  forgetGoal();
  clearSimilar();access=null;endPicks();
  try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(topicFlag);sessionStorage.removeItem(inferFlag);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName)}catch{}
@@ -56,7 +46,7 @@ function showConnection(reconnect=false){
   ['electives',t('Elective round','Вибіркові курси'),t('See offerings and skip your selections and waiting lists.','Завантажити перелік курсів та виключити ваші заявки й черги.')],
   ['schedule',t('Term dates (Timetable)','Дати триместрів (Timetable)'),t('Verify that a term has ended. Weekly classes are optional.','Перевірити завершення триместру. Розклад занять завантажується окремо за бажанням.')]
  ];
- const intro=t('Get a shortlist based on your KSE history. Add a goal to refine it, then compare up to three courses.','Отримайте добірку за історією навчання. Вкажіть мету й порівняйте до трьох курсів.');
+ const intro=t('Rate 5 different past courses to unlock PeerPick. Your earlier verified ratings count. Share My courses and Timetable to rate new courses.','Для доступу до PeerPick оцініть 5 різних курсів. Попередні підтверджені оцінки враховано. Для нових надайте доступ до My courses і Timetable.');
  const consent='<p class="loginIntro">'+ic('magic',19)+intro+'</p><p class="fine">'+t('PeerPick is an independent project by ','PeerPick — незалежний проєкт ')+
  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?t('For deletion or support, contact ','Видалення даних і підтримка — ')+escapeText(contact)+'.':'')+'</p>'+
  '<p class="outcome">'+t('KSE Hub returns you to ','Після входу KSE Hub поверне вас на ')+'<b>victoriaportnaya.github.io</b>. '+t('The PeerPick server at ','Сервер PeerPick на ')+'<b>peerpick-kse.ikucha.chatgpt.site</b> '+t('exchanges the one-time code and processes the records you select.','обмінює одноразовий код і обробляє вибрані вами дані.')+'</p>'+
@@ -69,7 +59,7 @@ function showConnection(reconnect=false){
  '<label class="tasteOption"><input id="autoFavorites" type="checkbox" '+(access?.infer===false?'':'checked')+'><span><b>'+t('Learn from favorite courses','Враховувати улюблені курси')+'</b><small>'+t('Use your 4–5 interest ratings and syllabus embeddings to rank electives in this tab. Inferred interests stay private.','Використовувати ваші оцінки цікавості 4–5 і вектори силабусів для підбору у вкладці. Визначені інтереси залишаються приватними.')+'</small></span></label>'+
  '<label class="tasteOption"><input id="useTopics" type="checkbox" '+(access?.useTopics===false?'':'checked')+'><span><b>'+t('Match reviews by interest','Враховувати схожість інтересів')+'</b><small>'+t('Send selected topics to PeerPick to find similar reviewers. If you opted in to help others, previously shared topics can fill an empty profile. Courses you rate 4 or 5 for interest also guide your matches. Helping others is optional.','Передати обрані теми PeerPick для пошуку схожих студентів. Якщо ви погодилися допомагати іншим, раніше надані теми можуть доповнити порожній профіль. Курси з цікавістю 4–5 теж впливають на підбір. Допомагати іншим можна за бажанням.')+'</small></span></label><p id="authInfo" role="status"></p>';
  const offline='<p class="outcome">'+status+'</p><p>'+t('Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.','Не вводьте тут пароль чи ключ KSE. Для перегляду своїх курсів увійдіть на порталі університету.')+'</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">'+t('Open KSE Hub','Відкрити KSE Hub')+'</a>';
- show('KSE Hub',hubConnected?consent+options:offline,'<button class="secondary" data-a="hub">'+t('Import from file','Імпорт із файлу')+'</button>'+(hubConnected?'<button data-a="startKse" class="hubLogin">'+t('Login with KSE Hub','Увійти через KSE Hub')+'</button>':'<button class="primary" data-a="exports">'+t('Export my data','Експортувати дані')+'</button>'));
+ show('KSE Hub',hubConnected?consent+options:offline,(needsReviews()?'<button class="secondary" data-a="close">'+t('Cancel','Скасувати')+'</button>':'<button class="secondary" data-a="hub">'+t('Import from file','Імпорт із файлу')+'</button>')+(hubConnected?'<button data-a="startKse" class="hubLogin">'+t('Login with KSE Hub','Увійти через KSE Hub')+'</button>':'<button class="primary" data-a="exports">'+t('Export my data','Експортувати дані')+'</button>'));
  if(hubConnected){
   modal.querySelector('[data-permission="schedule"]').onchange=e=>{
    $('#weekKse').hidden=!e.target.checked;
@@ -185,14 +175,14 @@ async function feedbackClick(a,k,btn){
  if(a==='skipReview'){skippedReviews.add(k);return offerReviews()}
  if(a==='keepNote'){rememberNote(k);modal.close();render();msg('Private note saved in this tab')}
  if(a==='publishRating')await sendRating(k,'save',btn);
- if(a==='removeRating')show('Remove this rating?','<p>Your four scores will stop contributing to the averages. Your private note will stay in this tab.</p><p id="rateMessage" role="status"></p>','<button class="secondary" data-a="rate" data-k="'+k+'">Cancel</button><button class="primary" data-a="confirmRemove" data-k="'+k+'">Remove rating</button>');
+ if(a==='removeRating')show(uiText('Remove this rating?','Видалити оцінку?'),'<p>'+uiText('This rating will no longer count. Fewer than five rated courses locks PeerPick until you rate another course. Your private note stays in this tab.','Ця оцінка більше не враховуватиметься. Якщо залишиться менше п’яти оцінок, доступ відновиться після нової оцінки. Приватна нотатка залишиться у вкладці.')+'</p><p id="rateMessage" role="status"></p>','<button class="secondary" data-a="rate" data-k="'+k+'">Cancel</button><button class="primary" data-a="confirmRemove" data-k="'+k+'">Remove rating</button>');
  if(a==='confirmRemove')await sendRating(k,'remove',btn);
  if(a==='asCSV'||a==='asJSON')downloadData(a==='asCSV');
  if(a==='exports')exportModal();
- if(a==='reloadRatings')await Promise.all([loadRatings(),loadSimilar()]);
+ if(a==='reloadRatings')await checkReviews();
  if(a==='tasteSettings')tasteSettings();
  if(a==='saveTaste')await applyTaste(btn);
- if(a==='connectKse')showConnection();
+ if(a==='connectKse')showConnection(needsReviews()&&inHub());
  if(a==='startKse')await login();
  if(a==='applyKse')useHubRecords();
  if(a==='catalogHub')browseCatalog();
