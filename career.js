@@ -61,7 +61,8 @@ function careerMap(path,career){
   year.nextSkills=career.planned.filter(s=>[...s.current,...s.requests].some(r=>r.year===year.year));
   if(year.year<dates.current)continue;
   for(const item of [...year.suggestions,...year.options]){
-   if(!item.alignment.length)continue;
+   if(!item.alignment.length||item.e.goal?.roleFit?.side||item.gaps.length)continue;
+   if(!item.key&&(item.redundant||optionalOnly(item)||item.node.terminal&&year.year<dates.length))continue;
    if(!item.key&&path.taken.has(item.c.id))continue;
    const previous=candidates.get(item.c.id);
    if(previous&&previous.gaps.length<=item.gaps.length)continue;
@@ -77,7 +78,7 @@ function careerMap(path,career){
    const weight=k=>k==='derivatives'?1:goal.weights.get(k)||.36;
    const impact=m=>(m.named?65:0)+42*weight(m.k);
    const first=matches.sort((a,b)=>impact(b)-impact(a))[0];
-   const score=impact(first)+Math.min(2,matches.length-1)*6+item.value*.20-16*item.gaps.length+
+   const score=impact(first)+(goal.mlEngineer&&item.e.goal?.roleFit?.strong?32:0)+Math.min(2,matches.length-1)*6+item.value*.20-16*item.gaps.length+
     (item.key?16:0)+({round:30,catalog:17,archive:8,file:3}[item.source]||0);
    if(!pick||score>pick.score)pick={item,k:first.k,score,named:first.named};
   }
@@ -91,7 +92,7 @@ function careerPanel(path){
  const map=path.career,t=uiText;
  if(!map)return '<div class="careerEmpty">'+ic('path',17)+t('Enter a profession or skill above to see your learning path.','Вкажіть професію або навичку вище, щоб побачити свій шлях.')+'</div>';
  const {learned,planned,gaps,priorities}=map;
- const name=goal.paths.map(x=>x[goalLocale]).slice(0,2).join(' · ')||displaySkills(map.skills.slice(0,2));
+ const name=goal.paths.map(x=>goal.mlEngineer&&x.id==='ml'?t('ML engineering','ML-інженерія'):x[goalLocale]).slice(0,2).join(' · ')||displaySkills(map.skills.slice(0,2));
  const group=(kind,title,list,placeholder)=>'<div class="careerGroup '+kind+'"><h3>'+ic(kind==='done'?'check':kind==='next'?'book':'discover',16)+title+' <span>'+list.length+'</span></h3><p>'+(displaySkills(list)||placeholder)+'</p></div>';
  const linkRow=(r)=>'<span>'+(r.year?yName(r.year)+' · ':'')+r.title+' <small>('+pathLabel(r.kind)+')</small></span>';
  const evidence=map.skills.map(s=>{
@@ -127,8 +128,8 @@ function showCareerCourse(path,key){
  show(c.title,'<div class="pathLabel">'+caption+' · '+offerLabel(x)+(c.ects?' · '+displayECTS(c.ects):'')+'</div>'+
   '<p><strong>'+pathwayLabel(k)+'</strong> · '+(named?t('Course title','Назва курсу'):t('Related course topics','Суміжні теми курсу'))+'</p>'+
   (detail?'<p>'+detail+'</p>':'')+(c.desc&&goalLocale==='en'?'<p>'+c.desc+'</p>':'')+
-  (x.buildsOn?'<p>'+t('Builds on ','Спирається на курс ')+x.buildsOn+'</p>':'')+
-  (x.gaps.length?'<p>'+t('Check preparation','Перевірте підготовку')+' · '+x.gaps.map(skillName).join(' · ')+'</p>':'')+
+  sequenceDetails(x,path)+
+  (x.gaps.length?'<p>'+t('Check preparation','Перевірте підготовку')+' · '+x.gaps.map(prepLabel).join(' · ')+'</p>':'')+
   reasons(c,x.e,true)+forecastPanel(c,true)+'<p class="hint">'+t('Confirm dates and eligibility in KSE Hub.','Звірте дати й доступність у KSE Hub.')+'</p>',
   '<button class="primary" data-a="close">'+t('Close','Закрити')+'</button>');
 }

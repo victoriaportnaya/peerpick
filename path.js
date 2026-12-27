@@ -137,10 +137,10 @@ function pathPool(d,dates){
   const exact=source==='round'?fixed-dates.first+1:0;
   if(source==='round'&&(exact<dates.current||exact>dates.length))return;
   const recommended=studyInt(c.studyYear)||studyInt(c.track&&c.year);
-  const stage=recommended||Math.min(dates.length,1+Math.min(2,c.req.length)+(/advanced|capstone|поглиблен/i.test(c.title)?1:0));
+  const stage=recommended||c.hintYear||Math.min(dates.length,1+Math.min(2,c.req.length)+(/advanced|capstone|поглиблен/i.test(c.title)?1:0));
   const direct=!!g?.relevant,related=!!g?.supporting;
   const value=e.rank+(p.saved.includes(c.id)?28:0)+(source==='round'?28:source==='catalog'?14:source==='file'?8:0)-(c.otherProgram?14:0);
-  pool.push({c,source,e,stage,exact,recommended,direct,related,value,topics:themes.detailed,teaches:prepSkills(c.title).filter(k=>!c.req.includes(k))});
+  pool.push({c,source,e,stage,exact,recommended,direct,related,value,topics:themes.detailed});
  }
  if(picks.active)for(const c of picks.items)add(c,'round');
  for(const c of arr(pathCatalog.get(access)?.courses))add(c,c.offers?.[0]?.past?'archive':'catalog');
@@ -152,7 +152,7 @@ function pathPool(d,dates){
 function buildPath(now){
  if(!inHub()||needsReviews()||!picks)return null;
  const d=access.data,dates=pathDates(d,now),prefs=access.pathPrefs||{};
- const records=degreeRecords(d,dates),pool=pathPool(d,dates),taken=new Set(),seenAreas=new Set();
+ const records=degreeRecords(d,dates),pool=pathPool(d,dates);
  const career=careerEvidence(records.filter(x=>x.year||x.kind==='past'));
  for(const item of pool){
   item.alignment=courseAlignment(item,career);
@@ -163,52 +163,8 @@ function buildPath(now){
   const target=pathCount(prefs,year),reserved=rows.filter(r=>r.elective).length;
   return {year,calendar:dates.first+i,rows,target,reserved,slots:year<dates.current?0:Math.max(0,target-reserved),suggestions:[],gaps:[]};
  });
- const known=new Set(Object.keys(p.past)),preparedBy=new Map();
- const needs=new Set(pool.filter(x=>x.direct||(!hasGoal()&&x.value>=25)).flatMap(x=>x.c.req));
- const pins=new Map(),reservedIds=new Set();
- for(const y of years)for(let slot=0;slot<y.slots;slot++){
-  const key=pathKey(y.year,slot),id=prefs.pins?.[key];
-  const row=id&&pool.find(x=>x.c.id===id&&(!x.exact||x.exact===y.year)&&(x.exact||x.recommended<=y.year));
-  if(row&&!reservedIds.has(id)){pins.set(key,row);reservedIds.add(id)}
- }
  const focused=hasGoal()&&(goal.paths.length||goal.focus.length||goal.words.length&&!goal.preferences.length);
- for(const y of years){
-  const earlier=new Set(known),priorAreas=new Set(seenAreas);
-  const usedAreas=new Map(),filled=new Set();
-  const ranked=pool.filter(x=>!taken.has(x.c.id)&&(!x.exact||x.exact===y.year)&&(!x.recommended||x.recommended<=y.year||x.exact)).map(x=>{
-   const gaps=x.c.req.filter(k=>!earlier.has(k)),bridges=x.teaches.some(k=>needs.has(k)&&!earlier.has(k));
-   const connects=x.topics.find(k=>priorAreas.has(k)||[...priorAreas].some(prev=>adjacent(k,prev)));
-   const score=x.value+(bridges?23:0)+(connects?12:0)-Math.abs(x.stage-y.year)*5-18*gaps.length;
-   const buildsOn=x.c.req.map(k=>preparedBy.get(k)).find(Boolean);
-   return {...x,gaps,bridges,buildsOn,connects,score};
-  });
-  const canSuggest=x=>!focused||x.direct||x.related||x.bridges||x.alignment.some(m=>m.named)||p.saved.includes(x.c.id);
-  y.options=ranked.sort((a,b)=>b.score-a.score||a.c.title.localeCompare(b.c.title));
-  for(let slot=0;slot<y.slots;slot++){
-   const key=pathKey(y.year,slot),pin=pins.get(key);
-   const adjusted=x=>x.score-(usedAreas.get(x.topics[0])||0)*8-(x.alignment.length&&x.alignment.every(m=>filled.has(m.k))?30:0);
-   let best=pin&&y.options.find(x=>x.c.id===pin.c.id);
-   if(!best)for(const option of y.options){
-    if(taken.has(option.c.id)||reservedIds.has(option.c.id)||!canSuggest(option))continue;
-    if(!best||adjusted(option)>adjusted(best))best=option;
-   }
-   if(!best)continue;
-   taken.add(best.c.id);
-   for(const m of best.alignment)filled.add(m.k);
-   if(best.topics[0])usedAreas.set(best.topics[0],1+(usedAreas.get(best.topics[0])||0));
-   y.suggestions.push({...best,key,pinned:!!pin});
-   y.gaps.push(...best.gaps);
-  }
-  y.gaps=[...new Set(y.gaps)];
-  for(const r of y.rows)if(r.kind!=='pending'&&(y.year>=dates.current||r.kind==='past')){
-   for(const k of prepSkills(r.title)){known.add(k);preparedBy.set(k,r.title)}
-   for(const k of detectAreas(r.title))seenAreas.add(k);
-  }
-  for(const s of y.suggestions){
-   for(const k of s.teaches){known.add(k);preparedBy.set(k,s.c.title)}
-   for(const k of s.topics)seenAreas.add(k);
-  }
- }
+ const taken=sequencePath(pool,records,years,dates,prefs,focused);
  const path={dates,years,records,pool,other:records.filter(x=>!x.year),taken,focused};
  path.career=careerMap(path,career);
  return path;
@@ -263,8 +219,8 @@ function pathYear(y,path){
    (y.target&&y.reserved>=y.target?t('Target reached','Орієнтир досягнуто'):'')+'</div>':'')+
   courseList+
   (chosen.length?'<div class="pathLabel">'+t('Suggested electives','Рекомендовані вибіркові')+'</div>'+chosen.map(planProposal).join(''):'')+
-  (y.gaps.length?'<div class="pathPrep">'+ic('book',15)+'<span>'+t('Check your background in ','Перевірте підготовку з тем · ')+y.gaps.map(skillName).join(' · ')+'</span></div>':'')+
-  (next.length?'<div class="pathPrep">'+ic('book',15)+'<span>'+t('Prepare for next year','Підготовка до наступного року')+' · '+next.map(skillName).join(' · ')+'</span></div>':'')+
+  (y.gaps.length?'<div class="pathPrep">'+ic('book',15)+'<span>'+t('Check your background in ','Перевірте підготовку з тем · ')+y.gaps.map(prepLabel).join(' · ')+'</span></div>':'')+
+  (next.length?'<div class="pathPrep">'+ic('book',15)+'<span>'+t('Prepare for next year','Підготовка до наступного року')+' · '+next.map(prepLabel).join(' · ')+'</span></div>':'')+
   (!n||missing>0?'<div class="pathGap"><span>'+(past?t('No courses in this import','В імпорті немає курсів'):!y.slots?t('No extra electives planned','Додаткові вибіркові не заплановано'):t('No further matches','Інших збігів немає'))+'</span>'+add+'</div>':'')+'</div></details>';
 }
 function pathView(){
@@ -312,7 +268,7 @@ function pathSettings(path){
 function pathSources(){
  const t=uiText;
  show(t('Plan sources','Джерела плану'),'<p>'+t('Your courses, choices and study plan come from KSE Hub. A past term confirms enrollment only.','Курси, заявки та навчальний план надходять із KSE Hub. Минулий триместр підтверджує лише зарахування.')+'</p>'+
- '<p>'+t('Suggestions use your goal, ratings and preparation, including electives from earlier years. Only the open round shows current enrollment.','Підбір враховує ціль, оцінки й підготовку, зокрема вибіркові минулих років. Запис доступний лише у відкритому наборі.')+'</p>',
+ '<p>'+t('PeerPick suggests an order using course titles and catalog requirements. Check prerequisites and enrollment in Hub.','PeerPick пропонує послідовність за назвами курсів і вимогами з каталогу. Передумови й запис перевіряйте в Hub.')+'</p>',
  '<button class="secondary" data-a="pathConnect">'+t('Study plan access','Доступ до плану')+'</button>'+archiveButton());
 }
 function choosePathOption(path,key){
@@ -322,7 +278,7 @@ function choosePathOption(path,key){
  if(!Number.isInteger(slot)||slot<0||slot>=y.slots)return;
  const prev=y.suggestions.find(z=>z.key===key);
  const alternatives=y.options.filter(x=>!path.taken.has(x.c.id));
- const choices=alternatives.map(x=>'<option value="'+x.c.id+'">'+x.c.title+' · '+displayECTS(x.c.ects)+' · '+offerLabel(x)+'</option>').join('');
+ const choices=alternatives.map(x=>'<option value="'+x.c.id+'">'+x.c.title+' · '+displayECTS(x.c.ects)+' · '+offerLabel(x)+(x.gaps.length?' · '+t('Needs ','Потрібно ')+x.gaps.map(prepLabel).join(', '):'')+'</option>').join('');
  show(yName(y.year)+' · '+(prev?t('Swap course','Замінити курс'):t('Add elective','Додати вибірковий')),
  (prev?'<p>'+prev.c.title+'</p>':'')+(choices?'<label class="select pathChoices"><select id="pathChoice" aria-label="'+t('Other courses','Інші курси')+'">'+choices+'</select>'+ic('down',15)+'</label><p class="hint">'+t('Includes alternatives outside your goal. Check availability in Hub.','Тут є й курси поза вашою ціллю. Перевірте доступність у Hub.')+'</p>':'<p>'+t('No unused options for this year. Try the KSE catalog.','Інших курсів на цей рік немає. Спробуйте каталог KSE.')+'</p>'),
  (prev?.pinned?'<button class="text" data-a="pathUnpin" data-k="'+key+'">'+t('Auto-pick','Автопідбір')+'</button>':'')+
@@ -388,8 +344,8 @@ function pathAction(a,key){
  if(a==='pathInfo'&&prev){
   const c=prev.c;
   const desc=c.desc?'<p>'+c.desc+'</p>':'';
-  return show(c.title,'<div class="pathLabel">'+offerLabel(prev)+' · '+displayECTS(c.ects)+'</div>'+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
-   (prev.gaps.length?'<p>'+t('Suggested preparation','Підготовка')+' · '+prev.gaps.map(skillName).join(' · ')+'</p>':'')+
+  return show(c.title,'<div class="pathLabel">'+offerLabel(prev)+' · '+displayECTS(c.ects)+'</div>'+sequenceDetails(prev,path)+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
+   (prev.gaps.length?'<p>'+t('Suggested preparation','Підготовка')+' · '+prev.gaps.map(prepLabel).join(' · ')+'</p>':'')+
    '<p class="hint">'+t('Confirm availability in KSE Hub.','Перевірте доступність у KSE Hub.')+'</p>',
    (byId[c.id]===c?'<button class="secondary" data-a="detail" data-k="'+c.id+'">'+t('Course details','Про курс')+'</button>':'')+'<button class="primary" data-a="pathSwap" data-k="'+key+'">'+t('Swap','Замінити')+'</button>');
  }

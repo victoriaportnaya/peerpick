@@ -52,11 +52,16 @@ function correctedGoal(text,corrections){
   corrections.add(hits[0]);return hits[0];
  }).join(' ');
 }
+// Normalize the profession before assigning domains or scoring individual words.
+// Preserve explicit extra goals such as robotics, and the user's original query.
+const mlRolePattern=/(?:^| )(?:mlops|ml ops|mle|(?:ml|ai|machine learning|машинн\p{L}* навчан\p{L}*) (?:engineer(?:s|ing)?|інженер\p{L}*)|(?:engineer\w*|інженер\p{L}*) (?:(?:з|із|зі|у|в|in|for|of) )?(?:machine learning|ml|ai|машинн\p{L}* навчан\p{L}*))(?= |$)/gu;
+const normalizeRole=s=>s.replace(mlRolePattern,' machine learning ').replace(/\s+/g,' ').trim();
+const softwareSpecialty=s=>normalizeRole(s)!==s||/\b(?:data|software|ml|ai|machine learning|computer|security|devops|platform|financial|cloud|prompt|network|social|systems) engineer|інженер\p{L}* (?:(?:з|із) )?(?:даних|програмн|машинн)|(?:дата|соціальн\p{L}*|програмн\p{L}*) інженер/u.test(s);
 // A specialization such as data engineering must outrank generic engineering.
 function matchingPaths(src){
  const paths=goalPaths.filter(path=>path.pattern.test(src));
  return paths.filter(path=>{
-  if(path.id==='engineer')return !/\b(?:data|software|ml|ai|machine learning|computer|security|devops|platform|financial|cloud|prompt|network|systems) engineer|інженер\p{L}* (?:з )?(?:даних|програмн|машинн)|дата інженер|програмн\p{L}* інженер/u.test(src);
+  if(path.id==='engineer')return !softwareSpecialty(src);
   if(path.id==='project')return !/product manag|risk manag|portfolio manag|brand manag|продуктов\p{L}* менедж/u.test(src);
   if(path.id==='founder')return !/business (?:intelligence|analys|consult|develop|english)|бізнес аналі/u.test(src);
   if(path.id==='cities')return !/software|cloud|data architect|system architect|solution architect/u.test(src);
@@ -81,7 +86,7 @@ function preferenceFit(c,g){
 function goalSubjects(text){
  const found=new Set(detectAreas(text));
  for(const [k,re] of Object.entries(extraAreas))if(re.test(text))found.add(k);
- if(/\b(?:engineer|engineering)\b|інженер/iu.test(text)&&!/(?:data|software|machine learning|computer|financial|security|ai|ml|systems) engineer|інженер\p{L}* (?:даних|програм)|дата інженер|програмн\p{L}* інженер/u.test(text))found.add('industrial');
+ if(/\b(?:engineer|engineering)\b|інженер/iu.test(text)&&!softwareSpecialty(text))found.add('industrial');
  if(/\b(?:control theory|control systems|robotics|industrial|electronics|mechanical|manufacturing|circuits)\b|робототех|електронік/.test(text))found.add('industrial');
  if(/\b(?:founder|customers?|entrepreneur|ventures?|startups?|e commerce)\b|клієнт|підприєм|бізнес/.test(text))found.add('venture');
  if(/\b(?:databases?|sql|data pipeline)\b|сховищ.{0,3} даних/.test(text))found.add('engineering');
@@ -101,7 +106,9 @@ function extractGoal(raw){
   const bits=(' '+part.trim()).split(/\s+(?:without|except|excluding|exclude|skip|avoid|no|not|dont want|do not want|без|крім|окрім|уникати|не хочу|не цікавить|не люблю|не)\s+/u);
   yes.push(bits[0]);no.push(...bits.slice(1));
  }
- const intent=correctedGoal(yes.join(' '),corrections),negative=correctedGoal(no.join(' '),corrections);
+ const rawIntent=correctedGoal(yes.join(' '),corrections);
+ const intent=normalizeRole(rawIntent),negative=normalizeRole(correctedGoal(no.join(' '),corrections));
+ const mlEngineer=intent!==rawIntent&&intent.includes('machine learning');
  const preferences=goalPreferences.filter(([,re])=>re.test(intent));
  const positive=canonical(preferences.reduce((s,[,re])=>s.replace(re,' '),intent));
  const avoidMath=/\bmath(?:ematics)?\b|математик/.test(negative);
@@ -118,6 +125,9 @@ function extractGoal(raw){
   const broad=path.id==='researcher'&&(paths.length>1||[...direct].some(k=>k!=='research'));
   path.skills.forEach((k,i)=>add(k,(broad ? .42 : 1)*[1,.97,.93,.81,.75,.69,.62,.56,.49,.44,.39][i]));
  }
+ if(mlEngineer&&paths.some(p=>p.id==='ml')){
+  for(const [key,w] of [['engineering',.86],['systems',.84],['programming',.8],['algorithms',.75],['analytics',.62]])add(key,w);
+ }
  for(const k of direct)add(k,1);
  if(!paths.length&&!weights.size&&!words.length&&!preferences.length&&!avoid.size&&!negative)return {error:'unclear'};
  const focus=[...weights.keys()].sort((a,b)=>weights.get(b)-weights.get(a));
@@ -125,7 +135,7 @@ function extractGoal(raw){
  const anchor=(k,w)=>{const v=readVector(goalVectors[k]);if(v)basis.push({v,w})};
  for(const path of paths)anchor('@'+path.id,path.id==='researcher'&&focus.some(k=>!path.skills.includes(k)) ? .65 : 3);
  for(const k of focus.slice(0,10))anchor(k,weights.get(k)*(direct.has(k)?1.6:.65));
- return {text,lang,paths,focus,weights,avoid,avoidMath,words,preferences,corrections:[...corrections],omit:goalWords(negative),vector:center(basis),cache:new WeakMap()};
+ return {text,lang,paths,focus,weights,mlEngineer,avoid,avoidMath,words,preferences,corrections:[...corrections],omit:goalWords(negative),vector:center(basis),cache:new WeakMap()};
 }
 
 function goalMatch(c,g=goal){
@@ -170,10 +180,13 @@ function goalMatch(c,g=goal){
  // career. Avoid calling it a direct match just because it helps that career.
  const fieldHit=!g.paths.length||titleRole||core||hits.some(({k})=>g.weights.get(k)===1||
   g.paths.some(p=>p.skills.slice(0,['engineer','quant','developer','de','founder','ds','ml'].includes(p.id)?4:2).includes(k)&&g.weights.get(k)>.6));
- const relevant=!disallowed&&(strength>=.24&&(fieldHit||meaning>=.46||title>=.6)||(!g.focus.length&&words.length>0));
- const supporting=!disallowed&&!relevant&&(!!related||meaning>.16||words.length>0||hits.length>0);
+ const roleFit=mlCourseFit(c,g,name);
+ if(roleFit?.strong)strength=Math.max(strength,roleFit.strength);
+ if(roleFit?.side)strength=Math.min(.17,strength);
+ const relevant=!disallowed&&!roleFit?.side&&(roleFit?.strong||(strength>=.24&&(fieldHit||meaning>=.46||title>=.6)||(!g.focus.length&&words.length>0)));
+ const supporting=!disallowed&&!relevant&&!roleFit?.side&&(!!related||meaning>.16||words.length>0||hits.length>0);
  const use=q&&/derivative|опціон|дериватив|option pricing/u.test(name)?'derivatives':hits[0]?.k;
- const match={relevant,supporting,related,disallowed,meaning,similarity,words,hits,core,titleRole,use,source:themes.source,points:relevant?Math.round(1000*strength)/10:supporting?Math.round(40*strength)+(related?8:0):0};
+ const match={roleFit,relevant,supporting,related,disallowed,meaning,similarity,words,hits,core,titleRole,use,source:themes.source,points:relevant?Math.round(1000*strength)/10:supporting?Math.round(40*strength)+(related?8:0):0};
  g.cache.set(c,{local,match});return match;
 }
 // Examples of how a skill transfers to the work, not promises about a course assignment.
@@ -275,7 +288,7 @@ function goalHeading(mode){
 function goalReport(list,stats,filtered,mode){
  const el=$('#goalReport');
  if(!hasGoal()){el.innerHTML='';return}
- const ui=goalUI[goalLocale],paths=goal.paths.map(p=>p[goalLocale]);
+ const ui=goalUI[goalLocale],paths=goal.paths.map(p=>goal.mlEngineer&&p.id==='ml'?uiText('ML engineering','ML-інженерія'):p[goalLocale]);
  const focus=goal.focus.slice(0,2).map(k=>goalLabel(k,goalLocale)).filter(x=>!paths.includes(x));
  const avoid=[...goal.avoid].slice(0,4).map(k=>goalLabel(k,goalLocale));
  const count=list.filter(c=>stats.get(c)?.goal?.relevant).length;

@@ -725,3 +725,66 @@ test(`
  console.log('PASS career switching, excluded skills, session cleanup and review lock.');
 }
 `);
+
+test(`
+{
+ resetConnection();clearLocalExtras();p=blank();state.planned=[];state.onlyMine=false;peers=[];averages.clear();
+ const mlTitles=['Хочу стати ML-інженером','Хочу стати ML інженеркою','ML engineer','I want to be a machine learning engineer','Хочу бути інженеркою з машинного навчання'];
+ for(const text of mlTitles){
+  const intent=extractGoal(text);
+  assert(intent.mlEngineer,text);
+  assert.deepEqual(intent.paths.map(x=>x.id),['ml']);
+  assert(!intent.focus.includes('industrial'));
+  assert(intent.focus.includes('systems')&&intent.focus.includes('engineering'));
+ }
+ assert(extractGoal('ML engineer and robotics').paths.some(p=>p.id==='robot'));
+ assert(!matchingPaths('social engineering').some(x=>x.id==='engineer'));
+ const course=(discipline_code,title,year=2025,extra={})=>({discipline_code,title,year,state:'closed',ects:4,term:1,kind:'elective',level:'BA',...extra});
+ const plan=['Programming Concepts I','Linear Algebra I','Probability Essentials','Algorithms and Data Structures'].map((name,i)=>course('BASE'+i,name,2026,{kind:'normative',state:'planned'}));
+ const catalog=['Introduction to AI','Machine Learning','Deep Learning','Audio Deep Learning','Computer Vision','Natural Language Processing','Data Analysis in Python','Databases','Software Engineering Practices','Distributed Systems I: From Monolith to Microservices','Social Engineering: Psychology for Social Changes','Mechanical Engineering','AI Governance','AI Capstone Seminars','Databases Design','Data Engineering Concepts','Advanced Data Engineering','Distributed Systems II: Fault Tolerance','AI Literacy: From Prompt to Agent','Descriptive Statistics and Data Visualization'].map((name,i)=>course('SIM'+i,name));
+ const terms=[{year:2026,term:1,type:'term',start:'2020-01-01',end:'2099-12-31'}];
+ access={token:'simulation',expires:Date.now()+500000,data:{history:[],plan,terms,program:{code:'TEST',level:'BA',graduation:2030},electives:{open:false,courses:[],year:2026}}};
+ reviewGate={owner:access,status:'open',required:0,own:[]};startPicks();go('discover');
+ pathCatalog.set(access,{courses:combinedListings(access,catalog),complete:true});
+ const route=()=>buildPath(new Date('2026-12-27T12:00Z'));
+ const choices=path=>path.years.map(y=>y.suggestions.map(x=>x.c.id));
+ applyGoal(mlTitles[0]);const base=route(),ids=choices(base);
+ const when=id=>ids.findIndex(year=>year.includes(id))+1;
+ assert.equal(when('SIM0'),1);assert.equal(when('SIM1'),2);assert.equal(when('SIM2'),3);
+ assert(when('SIM3')===4||!when('SIM3'));
+ assert(!when('SIM9')||when('SIM8')>0&&when('SIM8')<when('SIM9'));
+ assert(!when('SIM14')||when('SIM7')>0&&when('SIM7')<when('SIM14'));
+ assert(!when('SIM13')||when('SIM13')===4);
+ for(const id of ['SIM10','SIM11','SIM12','SIM18'])assert(!when(id));
+ for(const year of base.years)for(const item of year.suggestions)assert.equal(item.gaps.length,0);
+ const deep=base.years[2].suggestions.find(x=>x.c.id==='SIM2');
+ assert(deep.priorCourses.includes('Machine Learning'));
+ const rendered=sequenceDetails(base.years[1].suggestions.find(x=>x.c.id==='SIM1'),base);
+ assert(rendered.includes('Deep Learning')&&rendered.includes('Linear Algebra I'));
+ assert(!base.career.priorities.some(x=>x.item.gaps.length));
+ for(const text of mlTitles.slice(1)){applyGoal(text);assert.deepEqual(choices(route()),ids)}
+ applyGoal('ML engineer without computer vision');assert(!route().pool.some(x=>x.c.id==='SIM4'));
+ applyGoal('ML engineer');planPrefs({pins:{'1-0':'SIM2'}});
+ const pinned=route().years[0].suggestions[0];
+ assert(pinned.pinned&&pinned.gaps.includes('ml'));assert.equal(prepLabel('ml'),'Machine learning');
+ planPrefs({pins:{},counts:{1:0,2:0,3:1,4:1}});
+ assert.equal(route().years[0].suggestions.length,0);
+ assert.equal(route().years[1].suggestions.length,0);
+ assert(!route().years[2].suggestions.some(x=>['SIM2','SIM4','SIM5'].includes(x.c.id)));
+ planPrefs({counts:{1:1,2:1,3:1,4:1}});
+ const pending=course('PEND1','Machine Learning',2026,{state:'requested',wait:2});
+ access.data.history=[pending];startPicks();
+ assert(!route().years.some(y=>y.suggestions.some(x=>['SIM2','SIM4','SIM5'].includes(x.c.id))));
+ access.data.history=[{...pending,state:'completed',wait:0}];startPicks();
+ assert(route().years[1].options.find(x=>x.c.id==='SIM2').priorCourses.includes('Machine Learning'));
+ const seq=['Economics I: Markets','Economics II: Portfolios','Statistics 2.1','Statistics 2.2'].map(title=>({c:{title},e:{},direct:true}));
+ prepGraph(seq,[]);
+ assert(seq[1].node.needs.some(x=>seq[0].node.gives.includes(x)));
+ assert(seq[3].node.needs.some(x=>seq[2].node.gives.includes(x)));
+ assert(courseNode({title:'Stochastic Calculus'}).needs.includes('stochastic'));
+ assert(courseNode({title:'Advanced Data Engineering'}).needs.includes('eng'));
+ assert(!courseNode({title:'Linear Programming'}).gives.includes('prog'));
+ resetConnection();
+ console.log('PASS ML intent parity, course graph, multi-year order, career links, pin warnings, quotas, sequences and pending records.');
+}
+`);

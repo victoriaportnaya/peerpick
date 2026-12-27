@@ -64,7 +64,7 @@ function combinedListings(owner,rows){
   }
   const offers=[...slots.values()].sort(byRecent);
   courses.push({id,title:escapeText(name.slice(0,210)),ects:planUnits(r.ects),tags:inferTags(id,name),study:usableTopics(r.study)||documentTopics(r),
-   semantic:r.semantic,level:r.level||d.program?.level||'',req:known?.req||[],studyYear:studyInt(known?.year),
+   semantic:r.semantic,level:r.level||d.program?.level||'',req:known?.req||[],hintYear:studyInt(known?.year),
    format:'Check Hub',grade:'Check Hub',offers,otherProgram,aliases:group.map(x=>({id:x.id,name:x.norm}))});
  }
  return courses.sort((a,b)=>byRecent(a.offers[0],b.offers[0])||a.title.localeCompare(b.title));
@@ -189,7 +189,9 @@ function showListing(id){
  const label=inDraft?t('In your path','У вашому плані'):!index?t('Outside your options','Поза доступними варіантами'):!years.length?t('No open slots','Немає вільних місць у плані'):'';
  const choices=years.flatMap(y=>Array.from({length:y.slots},(_,i)=>{
   const key=pathKey(y.year,i),prev=y.suggestions.find(z=>z.key===key);
-  return {occupied:!!prev,html:'<option value="'+key+'">'+yName(y.year)+' · '+(prev?t('Replace ','Замінити ')+prev.c.title:t('Empty slot','Вільне місце'))+'</option>'};
+  const needs=y.options.find(x=>x.c===index.c)?.gaps||[];
+  const check=needs.length?' · '+t('Needs ','Потрібно ')+needs.map(prepLabel).join(', '):'';
+  return {occupied:!!prev,html:'<option value="'+key+'">'+yName(y.year)+' · '+(prev?t('Replace ','Замінити ')+prev.c.title:t('Empty slot','Вільне місце'))+check+'</option>'};
  })).sort((a,b)=>Number(a.occupied)-Number(b.occupied)).map(x=>x.html).join('');
  show(c.title,'<p class="pathLabel">'+[id,displayECTS(c.ects),c.otherProgram?t('Other program','Інша програма'):''].filter(Boolean).join(' · ')+'</p>'+
   '<p>'+c.offers.map(listingLabel).join(' · ')+'</p>'+

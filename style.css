@@ -565,3 +565,7 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
 .matchAccess,.pathSource{flex-wrap:wrap}
 @media(max-width:600px){.archiveFilters{grid-template-columns:1fr 1fr}.archiveFilters input{grid-column:1/-1}.archiveFilters input,.archiveFilters select{font-size:16px}}
 @media print{#archiveStatus{display:none!important}}
+
+.sequenceDetail{padding:12px 14px;border-radius:12px;background:var(--lilac);font-size:.9rem;margin:14px 0}
+.sequenceDetail p{margin:0 0 4px;overflow-wrap:anywhere}
+.sequenceDetail small{color:var(--dim)}
