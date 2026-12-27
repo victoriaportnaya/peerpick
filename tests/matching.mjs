@@ -15,6 +15,33 @@ for(const [,name] of read('index.html').matchAll(/<script src="\.\/([\w.-]+)(?:\
 }
 const test=script=>vm.runInContext(script,ctx);
 ctx.documentHandler=events.click;
+elements.set('#connectionStatus',{textContent:''});
+await test(`
+(async()=>{
+ let next='';
+ window.location={protocol:'http:',hostname:'peerpick.study',replace(url){next=url}};
+ render();
+ assert($('#intro').textContent.includes('HTTPS'));
+ await assert.rejects(requestAPI('/v1/ratings'),/HTTPS required/);
+ showConnection();
+ assert.equal(next,'https://peerpick.study/');
+ assert(!modal.open);
+ window.location.protocol='https:';
+ const saved=requestAPI;
+ requestAPI=async()=>{throw Error('offline')};
+ showConnection();
+ assert(modal.innerHTML.includes('Checking the server'));
+ await checkReviews();
+ assert(modal.innerHTML.includes('Try again'));
+ assert(accountActions.has('retryKse'));
+ requestAPI=async()=>({enabled:true,verifiedOnly:true,minimum:3,ratings:[]});
+ await feedbackClick('retryKse','',{disabled:false});
+ assert(modal.innerHTML.includes('data-a="startKse"'));
+ assert(!modal.innerHTML.includes('connectionStatus'));
+ modal.close();requestAPI=saved;delete window.location;
+ console.log('PASS HTTP cannot send Hub data, loading dialog updates and offline retry restores sign-in.');
+})()`);
+elements.delete('#connectionStatus');
 await test(`
 (async()=>{
  const oldAPI=requestAPI;

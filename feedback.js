@@ -1,5 +1,7 @@
 // Only verified submissions enter the averages. Per-session review proofs are excluded from downloads.
 const service='https://peerpick-kse.ikucha.chatgpt.site';
+const secureHome='https://peerpick.study/';
+const needsHTTPS=()=>window.location?.protocol==='http:'&&['peerpick.study','www.peerpick.study'].includes(window.location.hostname);
 const metrics=[
  ['overall','Summary','Low','High'],
  ['interest','Interest','Not engaging','Very engaging'],
@@ -21,6 +23,7 @@ function readEditingKey(id){
  }catch{return null}
 }
 async function requestAPI(path,body,withLogin=false){
+ if(needsHTTPS())throw Error('HTTPS required');
  const headers={Accept:'application/json'};if(body)headers['Content-Type']='application/json';
  if(withLogin&&inHub())headers.Authorization='Bearer '+access.token;
  const res=await fetch(service+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(14000)});
@@ -36,6 +39,7 @@ function resetConnection(){
  try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(topicFlag);sessionStorage.removeItem(inferFlag);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName)}catch{}
 }
 function showConnection(reconnect=false){
+ if(needsHTTPS())return window.location.replace(secureHome);
  if(inHub()&&!reconnect)return importPreview();
  const selected=new Set(['courses','program','electives','schedule',...(reconnect?arr(access?.data?.scopes):[])]);
  const t=uiText;
@@ -58,8 +62,8 @@ function showConnection(reconnect=false){
  '<div id="weekKse" '+(selected.has('schedule')?'':'hidden')+'><label class="optionalWeek"><input type="checkbox" id="includeWeek">'+t('Also import one week of classes','Додатково завантажити тиждень занять')+'</label><label id="weekChoice" hidden>'+t('Week starting ','Початок тижня ')+'<input type="date" id="weekFrom" value="'+new Date().toISOString().slice(0,10)+'"></label></div>'+
  '<label class="tasteOption"><input id="autoFavorites" type="checkbox" '+(access?.infer===false?'':'checked')+'><span><b>'+t('Learn from favorite courses','Враховувати улюблені курси')+'</b><small>'+t('Use your 4–5 interest ratings and syllabus embeddings to rank electives in this tab. Inferred interests stay private.','Використовувати ваші оцінки цікавості 4–5 і вектори силабусів для підбору у вкладці. Визначені інтереси залишаються приватними.')+'</small></span></label>'+
  '<label class="tasteOption"><input id="useTopics" type="checkbox" '+(access?.useTopics===false?'':'checked')+'><span><b>'+t('Match reviews by interest','Враховувати схожість інтересів')+'</b><small>'+t('Send selected topics to PeerPick to find similar reviewers. If you opted in to help others, previously shared topics can fill an empty profile. Courses you rate 4 or 5 for interest also guide your matches. Helping others is optional.','Передати обрані теми PeerPick для пошуку схожих студентів. Якщо ви погодилися допомагати іншим, раніше надані теми можуть доповнити порожній профіль. Курси з цікавістю 4–5 теж впливають на підбір. Допомагати іншим можна за бажанням.')+'</small></span></label><p id="authInfo" role="status"></p>';
- const offline='<p class="outcome">'+status+'</p><p>'+t('Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.','Не вводьте тут пароль чи ключ KSE. Для перегляду своїх курсів увійдіть на порталі університету.')+'</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">'+t('Open KSE Hub','Відкрити KSE Hub')+'</a>';
- show('KSE Hub',hubConnected?consent+options:offline,(needsReviews()?'<button class="secondary" data-a="close">'+t('Cancel','Скасувати')+'</button>':'<button class="secondary" data-a="hub">'+t('Import from file','Імпорт із файлу')+'</button>')+(hubConnected?'<button data-a="startKse" class="hubLogin">'+t('Login with KSE Hub','Увійти через KSE Hub')+'</button>':'<button class="primary" data-a="exports">'+t('Export my data','Експортувати дані')+'</button>'));
+ const offline='<p class="outcome" id="connectionStatus" role="status">'+status+'</p><p>'+t('Never enter a KSE password or app key here. Sign in on the university portal to check your current courses.','Не вводьте тут пароль чи ключ KSE. Для перегляду своїх курсів увійдіть на порталі університету.')+'</p><a href="https://hub.kse.today/electives" target="_blank" rel="noopener noreferrer">'+t('Open KSE Hub','Відкрити KSE Hub')+'</a>';
+ show('KSE Hub',hubConnected?consent+options:offline,(needsReviews()?'<button class="secondary" data-a="close">'+t('Cancel','Скасувати')+'</button>':'<button class="secondary" data-a="hub">'+t('Import from file','Імпорт із файлу')+'</button>')+(hubConnected?'<button data-a="startKse" class="hubLogin">'+t('Login with KSE Hub','Увійти через KSE Hub')+'</button>':'<button class="primary" data-a="retryKse" '+(reviewStatus==='loading'?'disabled':'')+'>'+t('Try again','Спробувати знову')+'</button>'));
  if(hubConnected){
   modal.querySelector('[data-permission="schedule"]').onchange=e=>{
    $('#weekKse').hidden=!e.target.checked;
@@ -69,6 +73,7 @@ function showConnection(reconnect=false){
  }
 }
 async function login(){
+ if(needsHTTPS())return window.location.replace(secureHome);
  if(!hubConnected)return;
  const scopes=[...modal.querySelectorAll('[data-permission]:checked')].map(x=>x.dataset.permission);
  const includeWeek=scopes.includes('schedule')&&$('#includeWeek').checked;
@@ -169,6 +174,11 @@ function downloadData(csv){
  const a=document.createElement('a');a.href=url;a.download='PeerPick-'+new Date().toISOString().slice(0,10)+(csv?'.csv':'.json');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3500)
 }
 async function feedbackClick(a,k,btn){
+ if(a==='retryKse'&&!btn.disabled){
+  btn.disabled=true;
+  $('#connectionStatus').textContent=uiText('Checking the server…','Перевіряємо з’єднання…');
+  await checkReviews();
+ }
  if(a==='rate')return reviewDialog(k);
  if(a==='rateNext')return offerReviews(true);
  if(a==='deleteLegacy')return deleteLegacy(k);

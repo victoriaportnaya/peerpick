@@ -66,6 +66,7 @@ async function loadRatings(){
   else learnFavorites();
  }
  render();
+ if(modal.open&&$('#connectionStatus'))showConnection(!!owner);
 }
 async function checkReviews(restore=false){
  const owner=access;
@@ -127,11 +128,15 @@ function renderGate(){
  $('#heroTitle').textContent=t('Find your electives','Знайдіть вибіркові курси');
  $('#planLabel').textContent=t('Student community','Студентська спільнота');
  $('#intro').textContent=t('Sign in with KSE Hub and anonymously rate 5 courses you took to unlock recommendations and comparisons.','Увійдіть через KSE Hub й анонімно оцініть 5 своїх курсів, щоб отримати рекомендації та порівнювати курси.');
+ if(needsHTTPS()){
+  $('#intro').textContent=t('KSE sign-in requires a secure connection. Open the HTTPS version of PeerPick. If your browser shows a certificate warning, close the page and try again later.','Для входу через KSE потрібне захищене з’єднання. Відкрийте PeerPick через HTTPS. Якщо браузер попереджає про сертифікат, закрийте сторінку й спробуйте пізніше.');
+  $('#connectButton').textContent=t('Open https://peerpick.study','Відкрити https://peerpick.study');
+ }
  $('#reviewGate').hidden=false;
  $('#reviewGate').lang=goalLocale;
  $('#reviewGate').innerHTML=signed?reviewGateScreen():'<section class="quickGuide guestGuide"><div class="gateWelcome"><h2>'+t('How to get started','Як почати')+'</h2>'+gateLanguage()+'</div>'+gateExplanation()+'</section>';
 }
-const accountActions=new Set(['connectKse','startKse','reconnect','privacy','wipe','erase','close','exports','asCSV','asJSON','signOut','rate','rateNext','skipReview','keepNote','publishRating','removeRating','confirmRemove','deleteLegacy','accessLang','accessRetry','accessPrivate','guide']);
+const accountActions=new Set(['connectKse','startKse','retryKse','reconnect','privacy','wipe','erase','close','exports','asCSV','asJSON','signOut','rate','rateNext','skipReview','keepNote','publishRating','removeRating','confirmRemove','deleteLegacy','accessLang','accessRetry','accessPrivate','guide']);
 async function gateAction(a,k,btn){
  if(a==='guide')return gateHelp();
  if(a==='accessLang')return changeLanguage(k);
