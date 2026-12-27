@@ -317,7 +317,7 @@ await test(`
  assert.deepEqual(last,{path:'/v1/personal',b:{action:'match',topics:['data']},signed:true});
  assert.equal(first(),'DS301');assert(cards().includes('Similar interests and shared favorites'));
  assert.equal(scoreOf(byId.DS301),publicly);assert.equal(ev(byId.DS301).rating.overall,3);
- assert(!JSON.stringify(exportData()).includes('4.8'));
+ const {exportedAt,...withoutTimestamp}=exportData();assert(!JSON.stringify(withoutTimestamp).includes('4.8'));
  detail('DS301');assert(modal.innerHTML.includes('public average'));modal.close();
  tasteSettings();assert(modal.innerHTML.includes('1 course uses reviews'));modal.close();
  await loadSimilar('match',false);assert.deepEqual(last.b.topics,[]);
@@ -560,7 +560,7 @@ await test(`
  f.yearFilter='y2';results();assert(cards().includes('Startups and Venture Creation'));
  pathAction('path','');assert.equal(section,'path');assert($('#catalogView').hidden);
  const view=()=>$('#special').innerHTML;
- assert(view().includes('5 / 18')&&view().includes('Study plan')&&view().includes('9 suggested'));
+ assert(view().includes('5 / 18')&&view().includes('Study plan')&&(view().includes('Career options')||view().includes('9 in draft')));
  planPrefs({pins:{'2-0':'CASE2'},counts:{3:2,4:0}});
  assert.equal(path().years[1].suggestions[0].c.id,'CASE2');
  assert.equal(path().years[2].suggestions.length,2);
@@ -572,8 +572,9 @@ await test(`
  assert(all().some(x=>x.c.title==='Financial Mathematics'));
  assert(all().some(x=>x.buildsOn));
  access.pathPrefs={};
- offerings.push({...course('Q101','Queued course',2026,2,'open_for_enrollment'),wait:2},
-  {...course('ASK2','Reserved course',2026,2,'open_for_enrollment'),selection:'request'},
+ offerings.push({...course('Q101','Queued course',2026,2,'open_for_enrollment','elective'),wait:2},
+  {...course('ASK2','Reserved course',2026,2,'open_for_enrollment',''),selection:'request'},
+  {...course('CORE2','Compulsory seminar',2026,2,'open_for_enrollment','mandatory'),wait:1},
   course('CLS1','Closed course',2026,3,'closed_for_enrollment'),
   course('DUP1','   CALCULUS i ',2026,2,'open_for_enrollment'),
   course('DROP1','Not offered',2026,1,'cancelled'));
@@ -622,4 +623,73 @@ await test(`
  resetConnection();render();
  console.log('PASS program catalog, partial data, session isolation, rating gate, first-year onboarding, missing scope and sign-out.');
 })()
+`);
+
+test(`
+{
+ resetConnection();clearLocalExtras();p=blank();peers=[];state.planned=[];state.onlyMine=false;
+ const core=(discipline_code,title,year,term=1,state='enrolled',kind='mandatory')=>({discipline_code,title,year,term,state,kind,ects:4});
+ const history=[
+  core('CA001','Calculus',2023),core('PY001','Programming',2023),core('MA111','Linear Algebra',2023),
+  core('PR222','Probability',2024),core('ST333','Mathematical Statistics',2025),
+  core('OP333','Optimization',2025),core('AA441','Machine Learning',2026,1,'enrolled','elective'),
+  core('CP442','Capstone project',2026,3,'planned',''),core('IP443','Internship',2026,3,'planned',''),
+  core('NU444','Numerical Methods',2026,2,'pre_enrolled',''),core('ST445','Stochastic Processes',2026,2,'pre_enrolled','elective'),
+  core('FI446','Financial Markets',2026,2,'enrolled','elective'),core('GE447','Geometry',2026,2,'planned','')
+ ];
+ const plan=history.filter(x=>!x.kind).map(x=>({...x,kind:'mandatory'}));
+ const terms=[{year:2026,term:2,type:'term',start:'2020-01-01',end:'2099-12-31'}];
+ const reviewable=history.slice(0,7).map(x=>({course:x.discipline_code,year:x.year,term:x.term,proof:'synthetic',mine:{interest:4,difficulty:3,usefulness:4,workload:2}}));
+ const listings=['Financial Derivatives','Financial Markets','Econometrics','Equity Investments','Financial Accounting','Stochastic Processes','Marketing','Geometry','Quantitative Research Methods','Robotics','Data Analysis'].map((name,i)=>core('CSE'+i,name,2026,2,'closed_for_enrollment','elective'));
+ access={token:'demo',expires:Date.now()+600000,infer:true,reviewable,data:{history,plan,terms,program:{level:'BA',graduation:2027,name:'Applied Mathematics'},electives:{session:'Round',year:2026,open:false,courses:listings}}};
+ reviewGate={owner:access,status:'open',own:reviewable.map(x=>x.course),required:5};
+ startPicks();applyGoal('Хочу стати квантом');
+ pathCatalog.set(access,{courses:[{id:'ACT999',title:'Actuarial Mathematics',level:'BA',ects:4,tags:['econ'],req:['prob','stats'],studyYear:3}]});
+ go('path');
+ const route=()=>buildPath(new Date('2026-12-27T12:00Z'));
+ const finalYear=()=>route().years[3];
+ const report=()=>$('#special').innerHTML;
+ const currentYear=finalYear();
+ assert.equal(currentYear.reserved,3);assert.equal(currentYear.slots,0);
+ assert.equal(currentYear.suggestions.length,0);
+ assert.deepEqual(currentYear.rows.filter(r=>r.elective).map(r=>r.id).sort(),['AA441','FI446','ST445']);
+ assert(currentYear.rows.some(r=>r.id==='NU444'&&r.kind==='registered'&&!r.elective));
+ assert(currentYear.rows.some(r=>r.id==='CP442'&&r.kind==='planned'&&!r.elective));
+ const journey=route().career;
+ assert.equal(journey.priorities.length,3);
+ assert.equal(new Set(journey.priorities.map(x=>x.item.c.id)).size,3);
+ assert(journey.priorities.every(pick=>!pick.item.key&&!picks.excluded(pick.item.c)));
+ assert(journey.priorities.some(x=>x.item.c.title==='Financial Derivatives'&&x.item.source==='archive'));
+ assert(journey.priorities.some(x=>x.item.c.title==='Actuarial Mathematics'&&x.item.source==='catalog'));
+ assert(journey.priorities.some(x=>x.item.c.title==='Econometrics'));
+ assert(journey.gaps.some(s=>s.k==='series'));
+ assert(journey.learned.some(s=>s.k==='probability'));
+ assert(journey.planned.some(s=>s.k==='stochastic'));
+ assert(!journey.learned.some(s=>s.k==='stochastic'||s.k==='finance'));
+ assert.equal(route().years[0].newSkills.length,3);
+ assert(report().includes('Варіанти за метою · 3')&&report().includes('Поза чернеткою'));
+ pathAction('pathCareer','0');assert(modal.innerHTML.includes(journey.priorities[0].item.c.title));modal.close();
+ assert(!JSON.stringify(exportData()).includes('priorities'));
+ planPrefs({counts:{4:4}});assert.equal(finalYear().suggestions.length,1);
+ assert(route().career.priorities.some(x=>x.item.key));
+ planPrefs({counts:{4:0}});assert.equal(finalYear().suggestions.length,0);
+ assert.equal(route().career.priorities.length,3);
+ history.push(core('GEN1','Selections from history',2026,2,'planned',''));
+ history.push(core('GEN2','Student seminar',2026,2,'pre_enrolled',''));
+ history.push(core('GEN3','Industrial practice',2026,2,'pre_enrolled','elective'));
+ plan.push(core('GEN3','Industrial practice',2026,2,'planned','mandatory'));
+ assert.equal(finalYear().reserved,3);
+ history[0].study={source:'syllabus',topics:['series']};
+ assert(route().career.gaps.some(s=>s.k==='series'&&s.mentions.length));
+ assert(!route().career.learned.some(s=>s.k==='series'));
+ console.log('PASS required courses, quota independence, past evidence, pre-enrollment, syllabus mentions, archive and career options.');
+ applyGoal('I want to become an engineer');assert(report().includes('Engineering'));
+ assert(!route().career.skills.some(s=>s.k==='derivatives'));
+ applyGoal('want become a businessman');assert(route().career.skills.some(s=>s.k==='venture'));
+ applyGoal('Data science without programming');assert(!route().career.skills.some(s=>s.k==='programming'));
+ applyGoal('Хочу стати квантом');assert(report().includes('Кількісні фінанси'));
+ reviewGate.status='locked';render();assert(!report());assert(!route());
+ resetConnection();render();assert(!report());
+ console.log('PASS career switching, excluded skills, session cleanup and review lock.');
+}
 `);

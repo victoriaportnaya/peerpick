@@ -28,6 +28,12 @@ After sign-in and the required ratings, open **My path**. Enter a goal in Englis
 - A live round is tied to its academic year. With a program code, opening My path requests that year's three catalog terms using the existing signed-in API. **Plan sources** can load another reference year. Program-specific elective listings, past offerings, imported courses and the public Applied Mathematics examples are planning aids. Confirm availability, eligibility and credits in KSE Hub.
 - The planner uses the regular course ranking, checks preparation against earlier years and favors courses that build toward later topics. It omits recorded courses and duplicates. It leaves unmatched slots open. It never submits enrollment requests.
 
+### Skills for a profession
+
+When you enter a career goal, the year buttons show where key subjects first appear. **See courses by skill** lists the evidence. A match in a past course title shows prior exposure. Enrollment, requests and future study plan records appear separately. Related syllabus mentions alone never establish mastery. An uncovered topic can reflect incomplete records.
+
+The planner matches missing topics to up to three distinct courses, using goal fit, course topics, preparation and program listings. Options outside the draft stay visible even with no remaining slots. They add no credits or registrations. Past offerings and public plans give examples only. A planned or pre-enrolled status alone never uses an elective slot. The planner counts electives identified by course type or separate election evidence and prioritizes required-course labels.
+
 Use **By study year** in Discover or Saved to group results. The year filter appears when the list includes different years. Reviews are grouped by academic year, newest first.
 
 ## Automatic matching after KSE Hub sign-in
