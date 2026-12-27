@@ -33,7 +33,7 @@ async function loadRatings(){
  try{
   const data=await requestAPI('/v1/ratings',null,!!owner);
   if(stale())return;
-  if(data.verifiedOnly!==true||data.minimum<3||!Array.isArray(data.ratings))throw Error('Verified ratings unavailable.');
+  if(data.verifiedOnly!==true||!Number.isInteger(data.minimum)||data.minimum<3||!Array.isArray(data.ratings))throw Error('Verified ratings unavailable.');
   hubConnected=data.enabled===true;contact=data.contact||'';
   if(owner){
    const scores=verifiedScores(data.own);

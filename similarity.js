@@ -35,8 +35,8 @@ function matchingPanel(){
 }
 function contributionChoice(){
  if(needsReviews())return sharing?'<p class="tasteConsent">'+uiText('Sharing preferences is on. You can turn it off on the rating page.','Поширення інтересів увімкнено. Його можна вимкнути на сторінці оцінювання.')+'</p>':'';
- if(sharing)return '<p class="tasteConsent">'+ic('peers',16)+'Helping similar students · Manage in Peer reviews</p>';
- return '<label class="tasteConsent"><input type="checkbox" id="helpPeers"><span>Use my '+(access?.useTopics?'interests and ':'')+'favorites across my reviews to help similar students. Optional. Turn off in Peer reviews.</span></label>';
+ if(sharing)return '<p class="tasteConsent">'+ic('peers',16)+uiText("Helping similar students · Manage in Reviews","Допомагаю іншим · Налаштування у відгуках")+"</p>";
+ return '<label class="tasteConsent"><input type="checkbox" id="helpPeers"><span>'+uiText('Use my favorites'+(access?.useTopics?' and interests':'')+' to help similar students.','Враховувати мої улюблені курси'+(access?.useTopics?' й інтереси':'')+' у підборі для інших.')+'</span></label>';
 }
 function tasteSettings(){
  if(!inHub())return showConnection();

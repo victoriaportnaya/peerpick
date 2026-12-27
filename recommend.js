@@ -162,17 +162,17 @@ function ratingImpact(r){
  const score=.4*(r.interest-3)+.4*(r.usefulness-3)+.1*fit(p.difficulty,r.difficulty)+.1*fit(p.workload,r.workload);
  return Number.isFinite(score)?Math.max(-16,Math.min(16,score*8)):0;
 }
-function evaluateCourse(c){
+function evaluateCourse(c,planning=false){
  const e=evidence(c,matchingProfile(),peers),history=historyFit(c),rating=scoreOf(c);
  const interest=e.hits.length?36+4*Math.min(1,e.hits.length-1):0;
  const prep=20*e.prep/100;
  const personal=forYou(c);
  const community=ratingImpact(personal||rating);
- const content=contentFit(c);
- const match=hasGoal()?goalMatch(c):null;
+ const content=contentFit(c,planning);
+ const match=hasGoal()?goalMatch(c,goal,planning):null;
  const base=interest+prep+24*history.strength+community+(content?.points||0);
  // Keep history, favorites and verified feedback as tie breakers for the current goal.
- const preference=match?preferenceFit(c,goal):null;
+ const preference=match?preferenceFit(c,goal,planning):null;
  const bonus=preference===null?0:(preference-50)*(goal.focus.length ? .30 : 1);
  const rank=match?(match.relevant?100:0)+match.points+bonus+base*.35:base;
  return {...e,history,rating,personal,community,content,rank,goal:match,preference};
@@ -221,10 +221,9 @@ function matchHeader(home){
  const partial=failed.length?'<p class="hint">'+t('Unavailable in this import','Недоступно під час імпорту')+' · '+failed.map(escapeText).join(', ')+'</p>':'';
  const warning=access?.warning?'<p role="alert">Check Connected apps in KSE Hub to revoke remaining access.</p>':'';
  const favorites=h.learned?.fav?.length||0;
- const stats='<span>'+data+'</span>'+(favorites?'<span>'+t(favorites+' favorite'+(favorites===1?'':'s'),'Улюблених · '+favorites)+'</span>':'')+'<span>'+info+'</span>';
+ const stats='<span>'+source+' · '+status+'</span><span>'+data+'</span>'+(favorites?'<span>'+t(favorites+' favorite'+(favorites===1?'':'s'),'Улюблених · '+favorites)+'</span>':'')+'<span>'+info+'</span>';
  const heading=roundView?t('Your electives','Вибіркові курси'):t('Course catalog','Каталог курсів');
- panel.innerHTML='<div class="matchHeading"><div><div class="matchSource"><span class="hubDot"></span>KSE Hub · '+source+'<span class="roundStatus '+(h.active?'currentRound':'')+'">'+status+'</span></div>'+
- '<h1>'+heading+'</h1></div><div class="matchTools"><button class="primary" data-a="path">'+ic('path',18)+t('My path','Мій шлях')+'</button><button class="secondary" data-a="connectKse">'+ic('person',16)+t('My KSE data','Мої дані KSE')+'</button></div></div>'+
+ panel.innerHTML='<div class="matchHeading"><h1>'+heading+'</h1></div>'+
  '<div class="matchBar"><details '+(wasOpen?'open':'')+'><summary>'+ic('tune',16)+t('Interests & matching','Інтереси й підбір')+ic('down',15)+'</summary>'+
  '<div class="profileStats">'+stats+'</div>'+favoriteStrip()+'<div class="interestRow"><b>'+(p.topics.length?t('Your picks','Ваші теми'):t('Add interests','Обрати теми'))+'</b>'+shown.map(k=>'<button class="pill '+(p.topics.includes(k)?'active':'')+'" data-a="instantTopic" data-k="'+k+'" aria-pressed="'+p.topics.includes(k)+'">'+ic(p.topics.includes(k)?'check':k,16)+subjectName(k)+'</button>').join('')+'<button class="text" data-a="profile">'+ic('tune',15)+t('All interests','Усі інтереси')+(p.topics.length>4?' ('+p.topics.length+')':'')+'</button></div>'+
  '<div class="matchLinks">'+reviewsLink+'<button class="text" data-a="explainMatch">'+ic('info',16)+t('How matching works','Як працює підбір')+'</button><span>'+ratings+'</span>'+settingsLink()+'<button class="text" data-a="exports">'+t('Export my data','Експортувати дані')+'</button></div></details>'+

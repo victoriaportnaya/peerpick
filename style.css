@@ -584,3 +584,191 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
 #pathForm .autoBalance input{width:18px;height:18px;accent-color:#6250b7}
 #annualField input{max-width:110px;margin-left:10px}
 @media print{.loadStrip,.loadNote{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* Course lists and verified feedback */
+#cards.grid{display:block;background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 2px 4px #21183504}
+#cards .empty{border:0}
+#cards .catalogYear{margin:0;padding:10px 20px;background:#f0eefb;color:#55449f}
+.courseRow,.courseActions,.reviewLine,.docLine,.profileData,.reviewAside,.reviewTools,.reviewTools>div,.feedbackBlock .row,.studyTerm h4,.whyLine{display:flex;align-items:center}
+.courseRow{position:relative;gap:14px;padding:14px 18px;min-height:82px}
+.courseRow+.courseRow,.reviewLine+.reviewLine{border-top:1px solid #ebeaf2}
+.courseRow:hover,.courseRow:focus-within{background:#faf9ff}
+.courseRow:has(.vsButton.on){box-shadow:inset 3px 0 var(--purple);background:#f8f6ff}
+.courseRow .tile{width:40px;height:40px;border-radius:12px;flex:none}
+.courseRow .tile svg{width:22px;height:22px}
+.courseHeading,.reviewLine>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.courseHeading h3{margin:0;font-size:1rem;line-height:1.32;letter-spacing:-.015em}
+.courseHeading button,.reviewTitle{display:block;font-weight:650;line-height:1.35;text-align:left;color:var(--ink);background:none;border:0;padding:0;overflow-wrap:anywhere}
+.courseHeading button:after{position:absolute;content:'';inset:0}
+.courseHeading button:hover,.reviewTitle:hover{color:var(--purple);text-decoration:underline;text-underline-offset:3px}
+.courseHeading small,.reviewLine>div:first-child>small,.docLine>span{display:block;color:var(--dim);font-size:.8rem;line-height:1.4;margin-top:4px}
+.courseActions{gap:3px;margin-left:7px;flex-shrink:0}
+.courseActions .book,.actions .book{margin:0;align-self:center;width:37px;height:37px}
+.actions .book{margin-right:auto}
+.vsButton.on{background:#ebe5ff;color:#5435bd;border-color:#cabdfd}
+.studentScores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(42%,428px);text-align:center;font-variant-numeric:tabular-nums}
+.studentScores small,.feedbackBlock>small,.estimate small,.noScores,.docLine small,.reviewAside{color:var(--dim);font-size:.78rem;line-height:1.45}
+.studentScores small{display:block;margin-bottom:2px}
+.studentScores b{font-size:1.01rem;color:#4b389b}
+.studentScores>div:nth-child(n+3) b{color:#8a591d}
+.studentScores span{font-size:.75rem;color:var(--dim)}
+.noScores{padding:4px 0;color:#747185}
+.docLine,.feedbackBlock .row,.reviewTools,.studyTerm h4,.profileData{justify-content:space-between;flex-wrap:wrap;gap:9px}
+.docLine>span{font-size:.88rem;margin-top:0}
+#syllabusSlot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--dim);font-size:.83rem}
+#syllabusSlot a{display:inline-flex;align-items:center;gap:7px;min-height:38px;text-decoration:none;font-size:.86rem}
+.feedbackBlock{margin:17px 0 12px;background:#f7f6fd;border-radius:14px;padding:15px 16px}
+.feedbackBlock h4{margin:0;font-size:.98rem}
+.feedbackBlock .studentScores{width:100%;padding:13px 0 7px;text-align:left}
+.feedbackBlock .studentScores b{font-size:1.2rem}
+.feedbackBlock .noScores{display:block;padding:9px 0 1px;font-size:.94rem;color:var(--ink)}
+.feedbackBlock>small{display:block;margin-top:6px}
+.whyLine{gap:7px;flex-wrap:wrap;line-height:1.45;font-size:.92rem;color:#534295}
+.briefDesc,.prepLine{font-size:.92rem;line-height:1.45}
+.extraCourse,.estimate,.oldFeedback{border-top:1px solid var(--line);padding:12px 0;margin-top:10px}
+.extraCourse summary,.estimate summary,.oldFeedback summary{cursor:pointer;font-size:.9rem;font-weight:600;color:#54489a}
+.estimate>div{display:grid;grid-template-columns:1fr 1fr;gap:7px 18px;font-size:.88rem;margin:10px 0}
+.estimate b{float:right}
+.actions:has(.vsButton){flex-wrap:wrap}
+.descriptors{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.descriptors span,.descriptorPicker span,.quickCompare button{color:#514484;font-size:.82rem;font-weight:500;padding:5px 10px;background:#ebe7fd;border-radius:8px;line-height:1.35}
+.descriptorPicker{border:0;margin:14px 0 6px;min-width:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.descriptorPicker legend{padding:0;margin-bottom:8px;font-weight:650;font-size:.93rem}
+.descriptorPicker small{font-size:.8rem;font-weight:400;color:var(--dim);padding-left:5px}
+.descriptorPicker label{position:relative;cursor:pointer}
+.descriptorPicker span{display:block;border:1px solid #dad7e9;background:white;color:var(--ink);padding:7px 10px}
+.descriptorPicker input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+.descriptorPicker input:focus-visible+span{outline:3px solid #9a8df5;outline-offset:2px}
+.descriptorPicker input:checked+span{background:#ede8ff;color:#472da9;border-color:#7659e8}
+.descriptorPicker input:checked+span:before{content:'✓ '}
+.descriptorPicker input:disabled+span{opacity:.55}
+.descriptorPicker input:disabled{cursor:not-allowed}
+.studentReviews{padding:18px 22px}
+.reviewTools>div{gap:5px;flex-wrap:wrap}
+.reviewTools button{padding:9px 11px;font-weight:600;font-size:.88rem;color:var(--dim);border-radius:9px}
+.reviewTools button b{font-size:.79rem}
+.reviewTools button[aria-pressed="true"]{color:#4d33b2;background:#efeaff}
+#reviewSearch{max-width:100%;padding:10px 12px;border-radius:9px;border:1px solid #dcd9e9;font-size:.89rem}
+.reviewAside{gap:14px;flex-wrap:wrap;margin:13px 0;border-bottom:1px solid var(--line);padding-bottom:13px}
+.reviewAside span{margin-right:auto}
+.reviewAside .text{font-size:.84rem}
+.reviewLine{gap:18px;padding:13px 0}
+.reviewLine .text{text-align:left}
+.reviewLine .secondary{min-height:36px;font-size:.88rem}
+.quickCompare{background:#fff;border-radius:15px;border:1px solid var(--line);padding:18px 22px;margin:18px 0}
+.quickCompare h3{margin:0 0 12px;font-size:1.02rem}
+.quickCompare button{display:inline-flex;align-items:center;text-align:left;gap:6px;margin:3px;padding:9px 12px}
+.quickCompare button:hover{background:#dbd3ff}
+.quickCompare button svg{flex:none}
+.profileData{margin-bottom:12px}
+.studyTerm h4{border-radius:8px;background:#f4f3fa;padding:9px 12px;font-size:.89rem;margin:12px 0 0;break-after:avoid}
+.studyTerm h4 small{font-size:.81rem;font-weight:500;color:#57566d}
+.studyTerm .pathLabel{font-size:.78rem;margin:10px 0 0}
+#matchPanel .matchHeading h1{font-size:1.65rem;margin:0}
+#matchPanel .matchBar{margin-top:8px}
+#matchPanel{padding-block:15px}
+@media(max-width:1000px){
+ .studentScores{width:46%;gap:4px}
+ .studentScores small{font-size:.72rem}
+ .courseRow{padding:12px;gap:10px}
+ .courseActions{margin-left:0;gap:0}
+ .courseRow .tile{display:none}
+}
+@media(max-width:800px){
+ .courseRow,.reviewLine{flex-wrap:wrap;gap:6px 10px;padding:13px 14px}
+ .reviewLine{padding-inline:0}
+ .courseRow .studentScores,.reviewLine .studentScores,.courseRow .noScores{width:100%;order:3;text-align:left}
+ .courseRow .noScores{padding:0}
+ .studentScores{gap:4px}
+ .studentScores small{font-size:clamp(.64rem,2.65vw,.77rem);overflow-wrap:anywhere}
+ .studentScores span{font-size:.7rem}
+ .courseHeading h3{font-size:.95rem}
+ .courseHeading small,.reviewLine>div:first-child>small{font-size:.76rem}
+ .courseActions{align-self:flex-start}
+ .studentReviews{padding:13px}
+ .reviewTools>div{gap:2px}
+ .reviewTools button{font-size:.81rem;padding:8px}
+ #reviewSearch{width:100%}
+ .reviewAside{gap:5px 12px}
+ .reviewLine>div:first-child{flex-basis:60%}
+ .feedbackBlock{padding:13px 11px}
+ .feedbackBlock .studentScores b{font-size:1.03rem}
+ .feedbackBlock .studentScores{padding-block:8px 5px}
+ .feedbackBlock>small{font-size:.75rem}
+ #nav{gap:16px}
+ #nav button{min-height:42px}
+ .docLine{align-items:flex-start}
+ .actions:has(.vsButton){justify-content:flex-end}
+ .actions .vsButton{max-width:58%}
+}
+@media(max-width:410px){
+ .studentScores,.estimate>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .studentScores small{font-size:.73rem}
+ .studentScores>div{display:flex;align-items:baseline;gap:4px}
+ .studentScores b{margin-left:auto;font-size:.92rem}
+ .studentScores span{display:none}
+ .feedbackBlock .studentScores>div{display:block}
+ .feedbackBlock .studentScores b{font-size:1rem}
+ .feedbackBlock .studentScores small{font-size:.77rem}
+ .feedbackBlock .studentScores span{display:inline}
+ .courseRow .studentScores,.reviewLine .studentScores{column-gap:14px;row-gap:0}
+ .actions:has(.vsButton) .book{display:none}
+}
+@media(min-width:801px){
+ #matchPanel:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 22px;padding:13px 20px}
+ #matchPanel .matchBar{margin:0;padding:0;border:0}
+ #matchPanel:has(details[open]){display:block}
+ #matchPanel:has(details[open]) .matchBar{margin-top:10px}
+ #matchPanel .hint,#matchPanel [role=alert]{grid-column:1/-1}
+}
+@media(max-width:800px){
+ #matchPanel .matchHeading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #matchPanel{padding:6px 12px;margin:10px 0}
+ #matchPanel .matchBar{margin:0;padding:0;border:0}
+ #matchPanel .matchAccess{justify-content:space-between}
+ #matchPanel .matchAccess button,#matchPanel summary{min-height:34px}
+ #finder #goalPanel{padding:11px 12px 9px;margin-bottom:10px}
+ .goalComposer{display:flex;align-items:flex-end;margin:7px 0 1px;padding:3px}
+ #goalInput{min-height:42px;padding:9px 7px}
+ #goalApply{width:auto;min-width:42px;padding-inline:10px}
+ #goalSuggestions:has([data-a="goalExample"]){display:none}
+ #goalPanel:focus-within #goalSuggestions{display:flex;margin-top:6px}
+ #goalSuggestions:has([data-a="goalClear"]){margin-top:6px}
+ #finder #listHead .order:not(:has(#level)){width:auto;margin-left:auto}
+ #finder #listHead h2{font-size:1.02rem;gap:6px}
+ #finder #listHead{margin-bottom:8px}
+ #finder #catalogView .filters{margin-bottom:9px;gap:7px}
+ #finder #catalogView #selects .select:first-child:last-of-type{grid-column:auto}
+ #catalogView .search kbd{display:none}
+ #nav{gap:10px}
+ #nav button{font-size:.79rem}
+ .reviewTools button{font-size:.79rem}
+ .table.compareTable,.compareTable table,.compareTable thead,.compareTable tbody{display:block;min-width:0;width:100%}
+ .table.compareTable{margin-top:14px;overflow:hidden}
+ .compareTable tr{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
+ .compareTable thead th:first-child,.compareTable th .tile{display:none}
+ .compareTable tr th,.compareTable tr td{width:auto;min-width:0;border:0;padding:9px 10px;font-size:.85rem;overflow-wrap:anywhere;vertical-align:top}
+ .compareTable tr th:first-child{grid-column:1/-1;min-width:0;width:auto;padding:6px 10px;font-size:.76rem}
+ .compareTable tr td+td,.compareTable th+th+th{border-left:1px solid var(--line)}
+ .compareTable .ct{font-size:.87rem;line-height:1.35;margin-top:4px;overflow-wrap:anywhere}
+ .compareTable .descriptors span{padding:4px 6px;font-size:.73rem;max-width:100%}
+ .compareTable .prepLine,.compareTable .sequenceDetail p{font-size:.8rem}
+ .compareTable thead th{display:flex;flex-direction:column;align-items:flex-start}
+ .compareTable thead .icon{align-self:flex-end}
+ .compareTable .sequenceDetail{background:none;padding:0;margin:0}
+}
+@media(max-width:540px){
+ #goalApply{font-size:0;gap:0}
+ #goalTitle{font-size:.9rem}
+ .goalComposer #goalApply svg{width:19px;height:19px}
+ #goalInput{line-height:1.38}
+ #goalPanel #goalTitle svg{display:none}
+ #goalPanel .goalTop{gap:6px}
+ .courseActions .book{width:34px}
+ .courseActions .book svg{width:18px}
+ #special>.row:has(#add){flex-wrap:wrap}
+ .reviewTools>div{gap:4px}
+ .reviewTools button{padding:7px 5px}
+ .reviewTools button b{font-size:.74rem}
+ .actions:has(.vsButton) .book{display:inline-flex}
+ .actions:has(.vsButton.on) .book{display:none}
+}

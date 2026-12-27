@@ -8,7 +8,7 @@ PeerPick is an independent planning tool for KSE students. The production site r
 
 Sign in with KSE Hub and rate five distinct courses from completed terms. If KSE confirms fewer than five eligible courses, rate all of them. If none are eligible, recommendations open immediately. The server checks enrollment and term dates at sign-in. Missing permissions or failed imports do not count as a verified empty history.
 
-Each submission needs all four scores. Earlier verified ratings count across sessions. Updating a course replaces its scores. Removing a rating below your required count locks the course finder until you meet the requirement again. Account, export, privacy and rating controls stay available.
+Each submission needs all four scores. You can choose up to three optional course tags. A tag appears in the summary once three distinct verified students choose it for the same course. Free-text notes stay in the tab. Earlier verified ratings count across sessions. Updating a course replaces its scores. Removing a rating below your required count locks the course finder until you meet the requirement again. Account, export, privacy and rating controls stay available.
 
 The server checks the student’s stored verified ratings before returning averages, similar-student matches, the elective index or the catalog. The browser waits for confirmation before showing the course finder. Source files and static plan examples remain public on GitHub.
 
@@ -16,7 +16,7 @@ The server checks the student’s stored verified ratings before returning avera
 
 1. Choose **My profile** and select interests. Under **Background**, mark the subjects you have studied and optionally add scores out of 100.
 2. Use **Import courses** to load your own course JSON or an earlier PeerPick HTML snapshot. The importer reads text and does not execute code from the snapshot.
-3. Select a course to see its forecast sources, suggested background and peer ratings. Choose **Compare** there to compare up to three courses. Use the bookmark on a card to save it.
+3. Open a course to see student ratings, its syllabus when available and suggested preparation. **Filters** includes ECTS and courses with ratings. Use the bookmark to save a course or the comparison button to choose up to three. The server looks up one syllabus by course code and title after student sign-in. Document permissions still apply.
 4. **Peer reviews** lets signed-in students review eligible courses, edit or delete their ratings and compare published averages. Older peer files stay in a separate private comparison. They cannot unlock a course or change its rank.
 
 ## My path
@@ -61,7 +61,7 @@ Direct matches appear first. If none are available, PeerPick labels related cour
 
 Each forecast estimates the chance of rating a specific criterion 4 or 5 out of 5. High difficulty and workload indicate a demanding course. These experimental estimates are rounded to five percentage points, bounded to 5–95%, and have not been calibrated against future ratings. The average star rating stays separate.
 
-The server estimates each event from three or more verified reviews, adding one positive and one negative observation for smoothing. When three or more similar students contribute, their weighted rate also informs the estimate. The browser blends that prior (weight four) with up to eight of your most similar previously rated courses, weighted by topic overlap and syllabus similarity. Without peers the local model starts with a neutral prior of weight two. If there is no close comparison, at least three personal examples can provide a clearly labeled cross-subject baseline. Otherwise the card reports insufficient data. Turn off learning from past ratings to omit personal examples. Baselines never determine preference ranking.
+The server estimates each event from three or more verified reviews, adding one positive and one negative observation for smoothing. When three or more similar students contribute, their weighted rate also informs the estimate. The browser blends that prior (weight four) with up to eight of your most similar previously rated courses, weighted by topic overlap and syllabus similarity. When a course lacks a published summary, PeerPick shows insufficient data and omits the forecast. Turning off learning from past ratings removes personal examples. Discover uses semantic similarity. My path uses explicit topics, skills, prerequisite order, calendar terms and fixed degree requirements. A published offering in the planned year takes priority over archived patterns.
 
 To regenerate only the public goal vectors, use Python with numpy, onnxruntime 1.23.2 and tokenizers 0.21.4. Put the pinned MiniLM tokenizer and quantized ONNX model together in a local directory, then run `python tools/build-goals.py /path/to/model`. No private course data is needed.
 

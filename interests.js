@@ -120,10 +120,10 @@ function learnFavorites(){
  const vectors=fav.filter(f=>f.vector).map(f=>({f,v:f.vector.v,w:f.weight*f.vector.confidence}));
  picks.learned={fav,vectors,center:center(vectors),muted,order,active:order.filter(k=>!muted.has(k)),syllabi:fav.filter(f=>['reference','syllabus','local'].includes(f.source)).length,cache:new WeakMap()};
 }
-function contentFit(c){
+function contentFit(c,planning=false){
  const profile=picks?.learned;
  if(!inferenceOn()||!profile?.fav.length)return null;
- if(profile.cache.has(c))return profile.cache.get(c);
+ if(!planning&&profile.cache.has(c))return profile.cache.get(c);
  const q=courseThemes(c),targets=q.detailed.filter(k=>!profile.muted.has(k)),matches=[];
  for(const f of profile.fav){
   if(!f.active.length||f.code===recordCode(c))continue;
@@ -140,6 +140,7 @@ function contentFit(c){
   const best=matches[0],extra=matches.slice(1).reduce((a,m)=>a+m.evidence,0);
   result={...best,source:q.source,points:Math.round(320*Math.min(1,best.evidence+.3*(1-Math.exp(-extra))))/10};
  }
+ if(planning)return result;
  const semantic=semanticMatch(profile,c,q);
  if(semantic){
   // Bound the joint bonus so syllabus terms and embeddings never count twice at full weight.

@@ -23,12 +23,17 @@ function prepareLoads(years,dates,prefs,d){
  }
 }
 function possibleTerms(x,y){
- const offers=arr(x.c.offers),fixed=termNo(x.c.term);
+ const fixed=termNo(x.c.term);
+ const history=arr(x.c.offers).filter(o=>termNo(o.term)&&(!o.otherProgram||x.c.otherProgram));
+ // A current listing supersedes patterns from other academic years.
+ const published=history.filter(o=>o.year===y.calendar);
+ const offers=published.length?published:history;
+ if(arr(x.c.offers).length&&!offers.length)return [];
  // Fixed open round. Reuse observed seasons for archived offerings.
- const terms=offers.length?[...new Set(offers.filter(o=>!o.otherProgram||x.c.otherProgram).map(o=>o.term))]:fixed?[fixed]:y.available;
+ const terms=offers.length?[...new Set(offers.map(o=>termNo(o.term)))]:fixed?[fixed]:y.available;
  return terms.filter(t=>y.available.includes(t)).map(t=>{
-  const offer=offers.find(o=>o.term===t&&(!o.otherProgram||x.c.otherProgram));
-  return {planTerm:t,offer,units:planUnits(offer?.ects)||planUnits(x.c.ects),estimated:!x.exact};
+  const offer=offers.find(o=>termNo(o.term)===t);
+  return {planTerm:t,offer,units:planUnits(offer?.ects)||planUnits(x.c.ects),estimated:offer?offer.year!==y.calendar||offer.past:!x.exact||!fixed};
  });
 }
 function placeCourse(x,s,y,knownByTerm,pinned,all=false){

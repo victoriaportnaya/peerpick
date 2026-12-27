@@ -193,9 +193,8 @@ function showListing(id){
   const check=needs.length?' · '+t('Needs ','Потрібно ')+needs.map(prepLabel).join(', '):'';
   return {occupied:!!prev,html:'<option value="'+key+'">'+yName(y.year)+' · '+(prev?t('Replace ','Замінити ')+prev.c.title:t('Empty slot','Вільне місце'))+check+'</option>'};
  })).sort((a,b)=>Number(a.occupied)-Number(b.occupied)).map(x=>x.html).join('');
- show(c.title,'<p class="pathLabel">'+[id,displayECTS(c.ects),c.otherProgram?t('Other program','Інша програма'):''].filter(Boolean).join(' · ')+'</p>'+
+ showCourse(c,(c.otherProgram?'<p>'+t('Other program','Інша програма')+'</p>':'')+
   '<p>'+c.offers.map(listingLabel).join(' · ')+'</p>'+syllabusDetails(c)+
-  (index?reasons(index.c,index.e,true)+forecastPanel(index.c,true):'')+
   (choices?'<label class="select pathChoices"><select id="archiveSlot" aria-label="'+t('Place in plan','Місце у плані')+'">'+choices+'</select>'+ic('down',15)+'</label>':'<p>'+label+'</p>')+
   '<p class="hint">'+t('Check the next offering in KSE Hub.','Наступний набір перевіряйте в KSE Hub.')+'</p>',
   '<button class="secondary" data-a="pathArchive">'+archiveTitle()+'</button>'+

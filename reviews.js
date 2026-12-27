@@ -9,41 +9,58 @@ function reviewList(){
 }
 const myReviewEntries=()=>Object.fromEntries(reviewList().filter(c=>c.mine).map(c=>[c.code,c.mine]));
 const actionable=c=>reviewList().find(x=>x.code===String(c.id).toUpperCase());
-function rateLink(c){
- const r=scoreOf(c),entry=actionable(c);
- if(entry)return '<button class="rateLink" data-a="rate" data-k="'+entry.code+'">'+ic('star',16,!!entry.mine)+(entry.mine?'Edit rating':'Rate course')+'</button>';
- return '<span class="ratingReadOnly">'+ic('star',15,!!r)+(r?r.overall.toFixed(1)+' / 5':uiText('Not yet rated','Ще без оцінок'))+'</span>';
-}
-function ratingSummary(r){
- return '<div class="scaleBars">'+dimensions.map(([key,label])=>'<div><span>'+label+'</span><i><b style="width:'+20*r[key]+'%"></b></i><strong>'+r[key].toFixed(1)+'</strong></div>').join('')+'</div>';
-}
-function summaryBox(c){
- const r=scoreOf(c);
- return '<div class="summaryBox"><div class="row"><strong>Course ratings</strong>'+rateLink(c)+'</div>'+(r?ratingSummary(r)+'<small>The summary score averages interest and usefulness. Higher difficulty and workload mean harder and heavier.</small>':'<p class="hint">'+(reviewStatus==='offline'?'Ratings unavailable. Try again later.':'Only averages from at least three verified students are shown.')+'</p>')+'</div>';
-}
 function reviewEmpty(){
  if(!inHub())return '<p>Sign in to rate courses from your KSE record.</p><button class="primary" data-a="connectKse">Login with KSE Hub</button>';
  if(!Array.isArray(access.reviewable)||!access.data.history||!access.data.scopes?.includes('schedule'))return '<p>Sign in with My courses and Timetable to check enrollment and term dates. Your weekly class schedule is optional.</p><button class="secondary" data-a="reconnect">Check Hub access</button>';
  if(!access.data.terms?.length)return '<p>KSE did not return a calendar for this program. Ratings stay locked until the term dates can be verified.</p><button class="secondary" data-a="reconnect">Retry import</button>';
- return '<p>No confirmed enrollments match a finished term in your KSE calendar. Ratings open the day after a term ends. Sign in again to refresh your record.</p>';
+ return '<p>'+uiText('No eligible courses yet. Explore courses or set a goal to start your path.','Ще немає курсів із завершених триместрів. Перегляньте каталог або вкажіть мету для першого плану.')+'</p><button class="secondary" data-a="discover">'+uiText('Explore courses','До каталогу')+'</button>';
+}
+let reviewTab='';
+function ratingGroups(){
+ const all=reviewList();
+ return {all,todo:all.filter(x=>!x.mine),done:all.filter(x=>x.mine),public:[...averages.values()].sort((a,b)=>b.overall-a.overall)};
+}
+function switchReviewTab(k){
+ if(!['todo','done','public'].includes(k))return;
+ reviewTab=k;
+ for(const btn of document.querySelectorAll('[data-a="reviewFilter"]'))btn.setAttribute('aria-pressed',String(k===btn.dataset.k));
+ $('#reviewSearch').value='';
+ $('#reviewRows').innerHTML=reviewRows(ratingGroups(),'');
+}
+function reviewRows(groups,q){
+ const t=uiText,query=q.trim().toLocaleLowerCase(),pub=reviewTab==='public';
+ const title=x=>byId[x.course]?.title||escapeText(groups.all.find(r=>r.code===x.course)?.title||x.course);
+ const list=groups[reviewTab].filter(x=>(pub?x.course+' '+title(x):x.title+' '+x.code).toLocaleLowerCase().includes(query));
+ if(!list.length){
+  if(query)return '<p>'+t('No matching courses','Курсів не знайдено')+'</p>';
+  if(pub)return '<p>'+missingRatings()+'</p>';
+  if(!groups.all.length)return reviewEmpty();
+  return '<p>'+(reviewTab==='todo'?t('All your courses are rated.','Ви оцінили всі курси.'):t('No ratings yet.','Ви ще не оцінювали курси.'))+'</p>';
+ }
+ if(pub)return list.map(x=>'<div class="reviewLine"><div>'+(byId[x.course]?'<button class="text" data-a="detail" data-k="'+x.course+'">'+title(x)+'</button>':groups.all.some(r=>r.code===x.course)?'<button class="text" data-a="pastDetail" data-k="'+x.course+'">'+title(x)+'</button>':'<strong>'+title(x)+'</strong>')+descriptors(x)+'</div>'+scoreStrip(x)+'</div>').join('');
+ return list.map(x=>'<div class="reviewLine"><div><button class="reviewTitle" data-a="pastDetail" data-k="'+x.code+'">'+escapeText(x.title)+'</button><small>'+x.code+' · '+ySpan(x.year)+' · '+t('T','Т')+x.term+'</small>'+descriptors(x.mine)+'</div>'+
+ (x.mine?scoreStrip(x.mine,true):'')+'<button class="secondary" data-a="rate" data-k="'+x.code+'">'+(x.mine?t('Edit','Змінити'):t('Rate','Оцінити'))+'</button></div>').join('');
 }
 function ratingBoard(){
- const list=reviewList(),pending=list.filter(x=>!x.mine),done=list.filter(x=>x.mine);
- const row=x=>'<div class="line verifiedRow"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+uiText('Term ','Триместр ')+x.term+'</small></span><button class="secondary" data-a="rate" data-k="'+x.code+'">'+(x.mine?uiText('Edit','Змінити'):uiText('Rate','Оцінити'))+'</button></div>';
- const rated=[...averages.values()].sort((a,b)=>b.overall-a.overall);
+ const t=uiText,g=ratingGroups();
+ if(!reviewTab)reviewTab=g.todo.length?'todo':g.done.length?'done':'todo';
  const previous=courses.filter(c=>readEditingKey(rateId(c))||state.myRatings?.[rateId(c)]);
- return '<section class="panel ratingsPanel"><div class="row"><h2>'+uiText('Rate your courses','Оцініть курси')+'</h2><button class="text" data-a="reloadRatings">'+uiText('Refresh','Оновити')+'</button></div><p>'+uiText('Anonymous summaries after 3 reviews.','Анонімне зведення від трьох оцінок.')+'</p>'+
- (list.length?(pending.length?'<button class="primary" data-a="rateNext">'+ic('star',17)+uiText('Rate next course','Оцінити курс')+'</button><h4>'+uiText('Not yet rated','Без оцінки')+' · '+pending.length+'</h4>'+byAcademicYear(pending,row):'<p class="outcome">You’ve rated every eligible course.</p>')+(done.length?'<h4>'+uiText('Your ratings','Ваші оцінки')+' · '+done.length+'</h4>'+byAcademicYear(done,row):''):reviewEmpty())+
- (previous.length?'<details><summary>Retired ratings</summary><p>Earlier unverified scores are excluded. You can still remove them.</p>'+previous.map(c=>'<button class="text" data-a="deleteLegacy" data-k="'+c.id+'">Remove '+c.title+'</button>').join(' ')+'</details>':'')+
- '</section><section class="panel ratingsPanel"><h2>Student averages</h2>'+
- (reviewStatus==='offline'?'<p>Ratings are unavailable.</p>':reviewStatus==='loading'?'<p>Loading ratings…</p>':!rated.length?'<p>There are no published averages yet.</p>':rated.map(x=>'<details><summary>'+escapeText(byId[x.course]?.title?x.course+' · ':'')+(byId[x.course]?.title||escapeText(x.course))+' · '+x.overall.toFixed(1)+' / 5</summary>'+ratingSummary(x)+'</details>').join(''))+'</section>';
+ const retired=previous.length?'<details><summary>'+t('Retired ratings','Старі оцінки')+'</summary>'+previous.map(c=>'<button class="text" data-a="deleteLegacy" data-k="'+c.id+'">'+t('Remove ','Видалити ')+c.title+'</button>').join(' ')+'</details>':'';
+ const tabs=[['todo',t('To rate','Оцінити')],['done',t('My ratings','Мої оцінки')],['public',t('Student ratings','Оцінки студентів')]];
+ const hint=t('Search by title or code','Пошук за назвою чи кодом');
+ return '<section class="panel studentReviews"><div class="reviewTools"><div>'+tabs.map(([k,s])=>'<button data-a="reviewFilter" aria-pressed="'+(reviewTab===k)+'" data-k="'+k+'">'+s+' <b>'+g[k].length+'</b></button>').join('')+'</div><input type="search" id="reviewSearch" aria-label="'+hint+'" placeholder="'+hint+'"></div>'+
+ '<div class="reviewAside"><span>'+t('Anonymous averages and tags · 3+ votes each','Анонімні оцінки й теги · від 3 голосів за кожен')+'</span>'+settingsLink()+'<button class="text" data-a="reloadRatings">'+t('Refresh','Оновити')+'</button></div>'+
+ '<div id="reviewRows">'+reviewRows(g,'')+'</div>'+retired+'</section>';
 }
+document.addEventListener('input',event=>{
+ if(event.target.id==='reviewSearch'&&section==='peers'&&!needsReviews())$('#reviewRows').innerHTML=reviewRows(ratingGroups(),event.target.value);
+});
 let skippedReviews=new Set();
 function offerReviews(fresh=false){
  if(fresh)skippedReviews.clear();
  const next=reviewList().find(x=>!x.mine&&!skippedReviews.has(x.code));
  if(next)return reviewDialog(next.code,true);
- if(!fresh){modal.close();msg('Thank you. You can return to Peer reviews at any time.')}
+ if(!fresh){modal.close();msg(uiText('Ratings saved.','Оцінки збережено.'))}
 }
 function reviewDialog(code,sequence=false){
  const list=reviewList(),c=list.find(x=>x.code===code);
@@ -61,7 +78,7 @@ function reviewDialog(code,sequence=false){
  show(c.mine?t('Edit your rating','Змініть оцінку'):t('Rate a past course','Оцініть курс'),
  '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+t('Enrollment verified · Term ended','Зарахування підтверджено · Триместр завершено')+'</span><span>'+done+' / '+(restricted?reviewTarget():list.length)+'</span></div>'+
  picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+t(' · Term ',' · Триместр ')+c.term+'</p>'+
- '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Only summaries from 3+ students are shared. Your name stays private.','Інші бачать лише зведені дані від трьох і більше студентів. Ваше ім’я приховане.')+'</span></div>'+
+ '<div id="scoreForm">'+scales+'</div>'+tagPicker(c.mine)+'<div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Anonymous averages and tags need 3 votes each.','Середні оцінки й кожен тег видно анонімно від трьох голосів.')+'</span></div>'+
  '<div id="tasteContribution">'+contributionChoice()+'</div><details class="reviewNote"><summary>'+t('Private note · this tab only','Приватна нотатка · лише в цій вкладці')+'</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">'+t('Save note only','Зберегти лише нотатку')+'</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
 }
 function rememberNote(code){
@@ -87,7 +104,7 @@ async function sendRating(code,action,button){
  button.disabled=true;
  try{
   const optTopics=action==='save'&&$('#helpPeers')?.checked?(owner.useTopics?chosenTopics():[]):undefined;
-  const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,scores:action==='save'?scores:undefined,optTopics},true);
+  const out=await requestAPI('/v1/review',{action,course:code,proof:entry.proof,tags:action==='save'?selectedTags():undefined,scores:action==='save'?scores:undefined,optTopics},true);
   if(owner!==access||!inHub())return;
   entry.mine=out.mine;
   if(!out.mine||out.mine.interest<4)delete access.localSyllabi?.[code];

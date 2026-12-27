@@ -34,8 +34,6 @@ function pathDates(d,now=new Date()){
 function courseYear(c,dates){
  const explicit=studyInt(c.studyYear)||(c.track?studyInt(c.year):0);
  if(explicit)return explicit;
- const year=yearInt(c.academicYear);
- if(year)return studyInt(year-dates.first+1);
  return 0;
 }
 function arrangeYears(items,stats){
@@ -132,7 +130,7 @@ function pathPool(d,dates){
   if(source==='file'&&c.required){block(c);return}
   block(c);
   for(const alias of arr(c.aliases)){codes.add(alias.id);names.add(alias.name)}
-  const e=ev(c),g=e.goal;
+  const e=evaluateCourse(c,true),g=e.goal;
   if(g?.disallowed)return;
   const themes=courseThemes(c);
   const fixed=source==='round'?yearInt(c.academicYear)||(studyInt(c.studyYear)?dates.first+c.studyYear-1:dates.today):0;
@@ -192,13 +190,28 @@ function planWhy(x){
  if(x.e.content)return t('Like your favorites','Схоже на улюблені');
  return subjectName(mask(x.c));
 }
-function planCourseRow(r){
- const t=uiText,term=r.term?t('Term ','Триместр ')+r.term:'';
- return '<div class="pathRow record"><span class="pathMark '+r.kind+'">'+ic(r.kind==='past'?'check':r.kind==='pending'?'sort':'book',16)+'</span><div><strong>'+r.title+'</strong><small>'+[pathLabel(r.kind),r.elective?t('Elective','Вибірковий'):'',!r.year&&r.calendar?ySpan(r.calendar):'',term].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(r.ects)+'</span></div>';
+function planCourseRow(r,grouped=false){
+ const t=uiText,term=!grouped&&r.term?t('Term ','Триместр ')+r.term:'';
+ return '<div class="pathRow record"><span class="pathMark '+r.kind+'">'+ic(r.kind==='past'?'check':r.kind==='pending'?'sort':'book',16)+'</span><div>'+(codeOK(r.id)?'<button class="pathCourse" data-a="pathRecord" data-k="'+r.id+'">'+r.title+'</button>':'<strong>'+r.title+'</strong>')+'<small>'+[pathLabel(r.kind),r.required?t('Required','Обов’язковий'):r.elective?t('Elective','Вибірковий'):'',!r.year&&r.calendar?ySpan(r.calendar):'',term].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(r.ects)+'</span></div>';
 }
 function planProposal(x){
  const t=uiText,c=x.c;
- return '<div class="pathRow proposal"><span class="pathMark">'+ic(x.pinned?'bookmark':'magic',17,x.pinned)+'</span><div><button class="pathCourse" data-a="pathInfo" data-k="'+x.key+'">'+c.title+'</button><small>'+[termLabel(x),x.c.offers?pathLabel(x.offer?.past?'archive':'catalog'):pathLabel(x.source),planWhy(x)].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(c.ects)+'</span><button class="pathSwap" data-a="pathSwap" data-k="'+x.key+'" aria-label="'+t('Swap ','Замінити ')+c.title+'">'+ic('swap',17)+'<span>'+t('Swap','Замінити')+'</span></button></div>';
+ return '<div class="pathRow proposal"><span class="pathMark">'+ic(x.pinned?'bookmark':'magic',17,x.pinned)+'</span><div><button class="pathCourse" data-a="pathInfo" data-k="'+x.key+'">'+c.title+'</button><small>'+[x.estimated?t('Estimated','Орієнтовно'):'',x.c.offers?pathLabel(x.offer?.past?'archive':'catalog'):pathLabel(x.source),planWhy(x)].filter(Boolean).join(' · ')+'</small></div><span class="pathUnits">'+displayECTS(c.ects)+'</span><button class="pathSwap" data-a="pathSwap" data-k="'+x.key+'" aria-label="'+t('Swap ','Замінити ')+c.title+'">'+ic('swap',17)+'<span>'+t('Swap','Замінити')+'</span></button></div>';
+}
+function trimesterRows(y){
+ const t=uiText;
+ return [1,2,3,0].map(term=>{
+  const rows=y.rows.filter(r=>(r.term||0)===term);
+  const chosen=y.suggestions.filter(x=>x.planTerm===term);
+  if(!term&&!rows.length)return '';
+  const title=term?t('Term ','Триместр ')+term:t('Term unknown','Без триместру');
+  const records=rows.map(r=>planCourseRow(r,true)).join('');
+  const hub=rows.length>3?'<details class="pathRecords"><summary>'+t('Courses in Hub','Курси в Hub')+' · '+rows.length+ic('down',15)+'</summary>'+records+'</details>':records;
+  const suggestions=chosen.length?'<div class="pathLabel">'+t('Suggested electives','Рекомендовані вибіркові')+'</div>'+chosen.map(planProposal).join(''):'';
+  const empty=!rows.length&&!chosen.length;
+  const credits=term?y.termTotals[term-1]:y.undated;
+  return '<section class="studyTerm"><h4>'+title+'<small>'+(empty?t('No courses listed','Курсів немає в плані'):displayECTS(credits))+'</small></h4>'+hub+suggestions+'</section>';
+ }).join('');
 }
 function pathYear(y,path){
  const t=uiText,current=y.year===path.dates.current,past=y.year<path.dates.current;
@@ -206,10 +219,8 @@ function pathYear(y,path){
  const tags=[...new Set(chosen.map(x=>x.e.goal?.hits[0]?.k||x.topics[0]).filter(Boolean))].slice(0,2).map(k=>goalLabel(k,goalLocale));
  const learned=displaySkills(y.learned||[])||displaySkills(y.nextSkills||[]);
  const n=rows.length+chosen.length,done=rows.filter(x=>x.kind==='past').length;
- const list=rows.map(planCourseRow).join('');
  const missing=y.auto?0:y.slots-chosen.length;
  const next=!past&&missing>0?path.years[y.year]?.gaps.filter(k=>!y.gaps.includes(k))||[]:[];
- const courseList=rows.length>4&&chosen.length?'<details class="pathRecords"><summary>'+t('Courses in Hub','Курси в Hub')+' · '+rows.length+ic('down',15)+'</summary>'+list+'</details>':list;
  const add=missing>0?'<button class="text pathAdd" data-a="pathSwap" data-k="'+pathKey(y.year,Array.from({length:y.slots},(_,i)=>i).find(i=>!chosen.some(s=>s.key===pathKey(y.year,i))))+'">'+ic('plus',15)+t('Choose another elective','Обрати ще один курс')+'</button>':'';
  const subtotal=pathCredits(rows.filter(r=>r.kind!=='pending'))+pathCredits(chosen.map(x=>x.c));
  const incomplete=rows.some(x=>!x.ects||x.kind==='pending')||chosen.some(x=>!x.c.ects);
@@ -220,8 +231,7 @@ function pathYear(y,path){
   '<div class="pathBody">'+loadStrip(y)+
   (!past&&!y.auto?'<div class="pathQuotaLine">'+t('Hub electives','Вибіркові в Hub')+' · '+y.reserved+' <span>'+t('Target','Орієнтир')+' · '+y.target+'</span>'+
    (y.target&&y.reserved>=y.target?t('Target reached','Орієнтир досягнуто'):'')+'</div>':'')+
-  courseList+
-  (chosen.length?'<div class="pathLabel">'+t('Suggested electives','Рекомендовані вибіркові')+'</div>'+chosen.map(planProposal).join(''):'')+
+  trimesterRows(y)+
   (y.gaps.length?'<div class="pathPrep">'+ic('book',15)+'<span>'+t('Check your background in ','Перевірте підготовку з тем · ')+y.gaps.map(prepLabel).join(' · ')+'</span></div>':'')+
   (next.length?'<div class="pathPrep">'+ic('book',15)+'<span>'+t('Prepare for next year','Підготовка до наступного року')+' · '+next.map(prepLabel).join(' · ')+'</span></div>':'')+
   (!n||missing>0?'<div class="pathGap"><span>'+(past?t('No courses in this import','В імпорті немає курсів'):!y.slots?t('No extra electives planned','Додаткові вибіркові не заплановано'):t('No further matches','Інших збігів немає'))+'</span>'+add+'</div>':'')+'</div></details>';
@@ -256,13 +266,13 @@ function pathView(){
  archiveButton()+'<button class="text" data-a="pathSources">'+ic('info',16)+more+'</button></div>'+
  '<div id="archiveStatus">'+archiveProgress(extras)+'</div>'+
  '<p class="hint">'+(years[0].auto?t('Target · ','Орієнтир · ')+years[0].annual+t(' ECTS/year',' ECTS/рік')+' · '+Number((years[0].annual/3).toFixed(1))+t(' per term',' за триместр')+' · ':'')+
- t('≈ estimated term','≈ орієнтовний триместр')+'</p>'+
+ t('Future terms are estimates.','Майбутні триместри орієнтовні.')+(partial?t(' * Pending requests and unknown credits excluded.',' * Без заявок і невідомих кредитів.'):'')+'</p>'+
  (!onFile?'':!draft.length?'<small>'+t('Hub returned no study plan courses.','Hub не повернув курсів навчального плану.')+'</small>':'')+
  (path.focused&&!path.pool.some(x=>x.direct)?'<p class="pathNotice">'+t('No direct match for this goal. Try a skill or browse other electives.','Прямих збігів немає. Уточніть навичку або перегляньте інші курси.')+'</p>':'')+
  careerPanel(path)+
  '<div class="pathYears">'+years.map(y=>pathYear(y,path)).join('')+'</div>'+
- (path.other.length?'<details class="pathOther"><summary>'+t('Outside these years or undated','Інші роки або без дати')+' · '+path.other.length+'</summary>'+path.other.map(planCourseRow).join('')+'</details>':'')+
- '<div class="pathBottom"><span>'+t('Year totals include suggested credits.','Суми за рік включають запропоновані кредити.')+(partial?t(' * Excludes requests and unknown credits.',' * Без заявок і невідомих кредитів.'):'')+'</span></div></section>';
+ (path.other.length?'<details class="pathOther"><summary>'+t('Outside these years or undated','Інші роки або без дати')+' · '+path.other.length+'</summary>'+path.other.map(r=>planCourseRow(r)).join('')+'</details>':'')+
+ '</section>';
 }
 function pathSettings(path){
  const {dates}=path,t=uiText,auto=path.years[0].auto;
@@ -294,6 +304,11 @@ function choosePathOption(path,key){
  (choices?'<button class="primary" data-a="pathPick" data-k="'+key+'">'+t('Use this course','Обрати цей курс')+'</button>':'<button class="primary" data-a="pathSources">'+t('KSE catalog','Каталог KSE')+'</button>'));
 }
 function pathAction(a,key){
+ if(a==='pathRecord'){
+  const r=buildPath()?.records.find(r=>r.id===key);
+  if(r)showCourse(r,'<p>'+[pathLabel(r.kind),r.calendar?ySpan(r.calendar):''].filter(Boolean).join(' · ')+'</p>');
+  return;
+ }
  if(!inHub()||needsReviews()||!picks)return;
  if(a==='path'){
   if(section==='discover'&&$('#goalInput').value.trim()&&$('#goalInput').value.trim()!==goal?.text){
@@ -355,7 +370,7 @@ function pathAction(a,key){
  if(a==='pathInfo'&&prev){
   const c=prev.c;
   const desc=c.desc?'<p>'+c.desc+'</p>':'';
-  return show(c.title,'<div class="pathLabel">'+offerLabel(prev)+' · '+displayECTS(c.ects)+'</div>'+syllabusDetails(c)+sequenceDetails(prev,path)+desc+reasons(c,prev.e,true)+forecastPanel(c,true)+
+  return showCourse(c,'<div class="pathLabel">'+termLabel(prev)+' · '+offerLabel(prev)+'</div>'+syllabusDetails(c)+sequenceDetails(prev,path)+desc+
    (prev.gaps.length?'<p>'+t('Suggested preparation','Підготовка')+' · '+prev.gaps.map(prepLabel).join(' · ')+'</p>':'')+
    '<p class="hint">'+t('Confirm availability in KSE Hub.','Перевірте доступність у KSE Hub.')+'</p>',
    (byId[c.id]===c?'<button class="secondary" data-a="detail" data-k="'+c.id+'">'+t('Course details','Про курс')+'</button>':'')+'<button class="primary" data-a="pathSwap" data-k="'+key+'">'+t('Swap','Замінити')+'</button>');

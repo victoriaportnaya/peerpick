@@ -15,7 +15,7 @@ let averages=new Map(),reviewStatus='loading',hubConnected=false,contact='',acce
 let lastLoad=0;
 const inHub=()=>!!access?.token&&access.expires>Date.now();
 const rateId=c=>knownTitle.get(canonical(c.title))?.id||c.id;
-const scoreOf=c=>averages.get(c.id.toUpperCase())||averages.get(rateId(c));
+const scoreOf=c=>averages.get(c.id.toUpperCase());
 const ownerKey=code=>'peerpick.edit.v1.'+code;
 function readEditingKey(id){
  try{
@@ -33,6 +33,7 @@ async function requestAPI(path,body,withLogin=false){
 }
 const authRecord='peerpick.hub.tab.1',proofName='peerpick.hub.proof',stateName='peerpick.hub.state';
 function resetConnection(){
+ reviewTab='';
  clearReviewGate();
  forgetGoal();
  clearSimilar();access=null;endPicks();
@@ -146,7 +147,7 @@ function exportData(){
  return d;
 }
 function exportCSV(d){
- const rows=[['Section','Course or topic','Title','Value','ECTS','Summary','Interest','Difficulty','Workload','Usefulness','Private note']];
+ const rows=[['Section','Course or topic','Title','Value','ECTS','Summary','Interest','Difficulty','Workload','Usefulness','Private note','Course tags']];
  const row=(type,key,title,value,ects)=>rows.push([type,key,title,value,ects]);
  for(const [id,g] of Object.entries(d.profile.subjects))row('Background',id,skills[id],g);
  for(const t of d.profile.topics)row('Interest',t,subjects[t]);
@@ -155,7 +156,7 @@ function exportCSV(d){
  for(const [id,val] of Object.entries(d.profile.retake))row('Retake',id,byId[id]?.title,val?'Yes':'No');
  for(const c of d.courseList)row('Catalog',c.discipline_code,c.title,c.level,c.ects);
  for(const [id,t] of Object.entries(d.preparation))row('Preparation',id,byId[id]?.title,t.map(x=>skills[x]).join(', '));
- for(const id of new Set([...Object.keys(d.myRatings),...Object.keys(d.privateNotes)]))rows.push(['My review',id,byId[id]?.title,'','','',...dimensions.map(([k])=>d.myRatings[id]?.[k]),d.privateNotes[id]]);
+ for(const id of new Set([...Object.keys(d.myRatings),...Object.keys(d.privateNotes)]))rows.push(['My review',id,byId[id]?.title,'','','',...dimensions.map(([k])=>d.myRatings[id]?.[k]),d.privateNotes[id],validDescriptors(d.myRatings[id]).join(', ')]);
  if(d.hub){
   for(const [name,records] of Object.entries(d.hub)){
    if(name==='electives'){for(const course of arr(records?.courses))row('Hub electives',course.discipline_code,course.title,course.selection,course.ects);continue}

@@ -76,10 +76,10 @@ const goalPreferences=[
  ['fun',/\b(?:fun|enjoyable|interesting|engaging)\b|цікав(?:е|ий|і)($| )/u,'High interest','Висока цікавість','interest',true],
  ['useful',/\b(?:useful|usefulness|practical skills?)\b|корисн|практичн\p{L}* навич/u,'High usefulness','Висока користь','usefulness',true]
 ];
-function preferenceFit(c,g){
+function preferenceFit(c,g,planning=false){
  if(!g?.preferences.length)return null;
- const prediction=forecastFor(c);
- if(!prediction||prediction.general)return null;
+ const prediction=forecastFor(c,planning);
+ if(!prediction)return null;
  return g.preferences.reduce((v,[,,,,k,high])=>v+(high?prediction.high[k]:100-prediction.high[k]),0)/g.preferences.length;
 }
 
@@ -138,10 +138,10 @@ function extractGoal(raw){
  return {text,lang,paths,focus,weights,mlEngineer,avoid,avoidMath,words,preferences,corrections:[...corrections],omit:goalWords(negative),vector:center(basis),cache:new WeakMap()};
 }
 
-function goalMatch(c,g=goal){
+function goalMatch(c,g=goal,planning=false){
  if(!g||g.error)return null;
  const local=access?.localSyllabi?.[recordCode(c)];
- const saved=g.cache.get(c);
+ const saved=!planning&&g.cache.get(c);
  if(saved&&saved.local===local)return saved.match;
  const themes=courseThemes(c),name=goalText(c.title),tokens=new Set((name+' '+goalText(c.id)).split(' '));
  const titleKeys=new Set(goalSubjects(name));
@@ -168,7 +168,7 @@ function goalMatch(c,g=goal){
  const exact=words.length?Math.min(1,words.length/Math.min(3,g.words.length)):0;
  // Unfamiliar fields can still match literal title words or a course code.
  const title=words.includes(goalText(c.id))||exact===1?1:exact;
- const material=g.vector&&!local?materialVector(c,themes,new Set()):null;
+ const material=!planning&&g.vector&&!local?materialVector(c,themes,new Set()):null;
  const vector=material?.v;
  const similarity=vector?cosine(vector,g.vector):0;
  const meaning=Math.min(1,Math.max(0,(similarity-.15)/.43))*(material?.confidence||0);
@@ -187,7 +187,7 @@ function goalMatch(c,g=goal){
  const supporting=!disallowed&&!relevant&&!roleFit?.side&&(!!related||meaning>.16||words.length>0||hits.length>0);
  const use=q&&/derivative|опціон|дериватив|option pricing/u.test(name)?'derivatives':hits[0]?.k;
  const match={roleFit,relevant,supporting,related,disallowed,meaning,similarity,words,hits,core,titleRole,use,source:themes.source,points:relevant?Math.round(1000*strength)/10:supporting?Math.round(40*strength)+(related?8:0):0};
- g.cache.set(c,{local,match});return match;
+ if(!planning)g.cache.set(c,{local,match});return match;
 }
 // Examples of how a skill transfers to the work, not promises about a course assignment.
 const quantUses={
@@ -223,15 +223,15 @@ function goalReason(m,full=false){
 
 const goalUI={
  en:{label:'What are you working toward?',apply:'Find courses',update:'Update matches',clear:'Clear goal',note:'English or Ukrainian · Stays in this tab',
-  placeholder:'I want to become an engineer. Which electives should I take?',try:'Try',focus:'Matching',avoid:'Exclude',all:'Show all courses',only:'Show goal matches',title:'Courses for your goal',
+  placeholder:'I want to become an engineer',try:'Try',focus:'Matching',avoid:'Exclude',all:'Show all courses',only:'Show goal matches',title:'Courses for your goal',
   empty:'Describe what you want to study or do after graduation.',unclear:'Add a subject, skill or career so I can match courses.',language:'Please write your goal in English or Ukrainian.',
   none:'No matching courses in this selection. Try another skill or browse all courses.',filtered:'No goal matches with these filters.',entry:'Course title',reset:'Clear filters',more:'Show more courses',
-  examples:[['Engineering','I want to become an engineer'],['Quant finance','I want to become a quant. Which courses will help me?'],['ML research','I want to do a PhD in machine learning.'],['Start a business','I want to launch a startup and find my first customers.']]},
+  examples:[['Engineering','I want to become an engineer'],['ML research','I want to do a PhD in machine learning.'],['Start a business','I want to launch a startup and find my first customers.']]},
  uk:{label:'Яка ваша мета в навчанні чи кар’єрі?',apply:'Підібрати курси',update:'Оновити підбір',clear:'Очистити ціль',note:'Українська або англійська · Лише в цій вкладці',
-  placeholder:'Хочу стати інженером. Які курси варто обрати?',try:'Спробуйте',focus:'За темами',avoid:'Без тем',all:'Усі курси',only:'Лише за ціллю',title:'Курси для вашої цілі',
+  placeholder:'Хочу стати інженером',try:'Спробуйте',focus:'За темами',avoid:'Без тем',all:'Усі курси',only:'Лише за ціллю',title:'Курси для вашої цілі',
   empty:'Опишіть, чого хочете навчитися або ким плануєте працювати.',unclear:'Уточніть тему, навичку або професію для підбору курсів.',language:'Напишіть свою ціль українською або англійською.',
   none:'Для цієї цілі в списку немає збігів. Уточніть навичку або перегляньте всі курси.',filtered:'За цими фільтрами немає збігів із ціллю.',entry:'Назва курсу',reset:'Очистити фільтри',more:'Показати ще',
-  examples:[['Інженерія','Хочу стати інженером'],['Кількісні фінанси','Хочу стати квантом. Які курси мені допоможуть?'],['Дослідження в ML','Хочу вступити до аспірантури з машинного навчання.'],['Власний бізнес','Хочу створити стартап і знайти перших клієнтів.']]}
+  examples:[['Інженерія','Хочу стати інженером'],['Дослідження в ML','Хочу вступити до аспірантури з машинного навчання.'],['Власний бізнес','Хочу створити стартап і знайти перших клієнтів.']]}
 };
 const hasGoal=()=>['discover','path'].includes(section)&&!!goal;
 function sizeGoal(){
@@ -250,9 +250,10 @@ function paintGoal(){
  $('#goalTitle').innerHTML=ic('magic',19)+ui.label;
  $('#goalInput').placeholder=ui.placeholder;
  $('#goalApply').innerHTML=(section==='path'?uiText('Update path','Оновити шлях'):goal?ui.update:ui.apply)+ic('search',17);
- $('#goalNote').innerHTML=ic('lock',13)+ui.note;
+ $('#goalApply').setAttribute?.('aria-label',$('#goalApply').textContent);
+ $('#goalNote').hidden=true;$('#goalNote').textContent=ui.note;
  $('#goalSuggestions').innerHTML=goal?
-  '<button class="text" data-a="goalClear">'+ic('cross',15)+ui.clear+'</button><button class="text" data-a="goalToggle">'+(goalOnly?ui.all:ui.only)+'</button>':
+  '<button class="text" data-a="goalClear">'+ic('cross',15)+ui.clear+'</button>'+(section==='path'?'':'<button class="text" data-a="goalToggle">'+(goalOnly?ui.all:ui.only)+'</button>'):
   '<span>'+ui.try+'</span>'+ui.examples.map(([label],i)=>'<button data-a="goalExample" data-k="'+i+'">'+label+'</button>').join('');
  if(section==='path'){
   $('#goalReport').innerHTML=goal?.corrections?.length?'<small>'+uiText('Interpreted as ','Розпізнано як ')+goal.corrections.map(escapeText).join(', ')+'</small>':'';
