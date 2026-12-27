@@ -2,13 +2,13 @@
 
 [Open the elective finder](https://peerpick.study/)
 
-PeerPick is an independent planning tool for KSE students. It runs as a static site on GitHub Pages with no build step. Open `index.html` locally or serve this directory with a static file server.
+PeerPick is an independent planning tool for KSE students. The production site runs on Vercel with no build step. Open `index.html` locally or serve this directory with a static file server.
 
 ## Access to PeerPick
 
 Sign in with KSE Hub and rate at least five distinct verified courses from completed terms. Each submission needs all four scores. Existing verified ratings count across sessions. Repeat submissions replace the previous scores for that code. Ratings remain editable and removable. Fewer than five ratings locks the course finder again, including for new students with fewer than five eligible courses. The account, export, privacy and rating controls stay available.
 
-The server checks the student’s stored verified ratings before returning averages, similar-student matches, the elective index or the catalog. The browser waits for confirmation before showing the course finder. Source files and static public plan examples remain public on GitHub Pages.
+The server checks the student’s stored verified ratings before returning averages, similar-student matches, the elective index or the catalog. The browser waits for confirmation before showing the course finder. Source files and static plan examples remain public on GitHub.
 
 ## Find courses
 
@@ -72,7 +72,17 @@ The app keeps profile and course data in browser session storage. Use **My profi
 [{"discipline_code":"EXAMPLE1","title":"Example course","level":"BA","ects":4,"tags":["data","math"]}]
 ```
 
-Deploy the root of the main branch to GitHub Pages. Only static, public files belong here.
+## Publishing
+
+Vercel hosts the production interface at `https://peerpick.study/` in project `peerpick`. Changes on GitHub do not automatically update Vercel. To package the public files, run this command from the repository root after testing the commit.
+
+```sh
+git archive --format=zip -o ../peerpick.zip HEAD -- index.html kse.html icon.svg style.css ':(top,glob)*.js'
+```
+
+Inspect the archive before uploading it as a new production deployment of the existing project. Keep student records, credentials and the API outside this archive. Test login from the custom domain. KSE Hub and the API expect the exact production origin.
+
+GitHub Pages serves only `/docs` from `main` at the previous GitHub address. Its redirect pages open the HTTPS home page without forwarding query strings or fragments. Keep the custom domain on Vercel and leave the GitHub Pages custom domain empty.
 
 ## Feedback and downloads
 
