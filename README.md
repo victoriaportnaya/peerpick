@@ -6,7 +6,9 @@ PeerPick is an independent planning tool for KSE students. The production site r
 
 ## Access to PeerPick
 
-Sign in with KSE Hub and rate at least five distinct verified courses from completed terms. Each submission needs all four scores. Existing verified ratings count across sessions. Repeat submissions replace the previous scores for that code. Ratings remain editable and removable. Fewer than five ratings locks the course finder again, including for new students with fewer than five eligible courses. The account, export, privacy and rating controls stay available.
+Sign in with KSE Hub and rate five distinct courses from completed terms. If KSE confirms fewer than five eligible courses, rate all of them. If none are eligible, recommendations open immediately. The server checks enrollment and term dates at sign-in. Missing permissions or failed imports do not count as a verified empty history.
+
+Each submission needs all four scores. Earlier verified ratings count across sessions. Updating a course replaces its scores. Removing a rating below your required count locks the course finder until you meet the requirement again. Account, export, privacy and rating controls stay available.
 
 The server checks the student’s stored verified ratings before returning averages, similar-student matches, the elective index or the catalog. The browser waits for confirmation before showing the course finder. Source files and static plan examples remain public on GitHub.
 
@@ -19,7 +21,7 @@ The server checks the student’s stored verified ratings before returning avera
 
 ## Automatic matching after KSE Hub sign-in
 
-Choose **Login with KSE Hub**. My courses, Program, Elective round and Timetable are preselected and can be unchecked. By default the Timetable permission reads only the academic calendar. Importing a week of classes requires a separate opt-in. After approval and five verified ratings, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
+Choose **Login with KSE Hub**. My courses, Program, Elective round and Timetable are preselected and can be unchecked. By default the Timetable permission reads only the academic calendar. Importing a week of classes requires a separate opt-in. Once your rating requirement is met, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.
 
 Enrolled courses are evidence of subject exposure, without a claim that they were passed. Planned and pre-enrolled courses never count as preparation. Existing courses, plans, requests and waiting lists are excluded from new suggestions. Course titles and codes help identify related areas. The interest buttons change the ranking immediately. Scores are an ordering aid and do not estimate a student's grade or enrollment eligibility.
 

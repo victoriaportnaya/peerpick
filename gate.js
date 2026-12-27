@@ -1,5 +1,6 @@
 // The server resolves course-specific reviewer IDs. Never use a browser tally for access.
-const reviewMinimum=5;
+const reviewCap=5;
+const reviewTarget=()=>inHub()&&reviewGate.owner===access?reviewGate.required??reviewCap:reviewCap;
 let reviewGate={status:'checking',owner:null,own:[]};
 function needsReviews(){
  return !inHub()||reviewGate.owner!==access||reviewGate.status!=='open';
@@ -36,8 +37,14 @@ async function loadRatings(){
   hubConnected=data.enabled===true;contact=data.contact||'';
   if(owner){
    const scores=verifiedScores(data.own);
-   const unlocked=scores.size>=reviewMinimum;
-   if(data.requiredReviews!==reviewMinimum||data.unlocked!==unlocked)throw Error('Access check failed');
+   const required=data.requiredReviews;
+   const unlocked=scores.size>=required;
+   if(!Number.isInteger(required)||required<0||required>reviewCap||data.unlocked!==unlocked)throw Error('Access check failed');
+   if(required<reviewCap){
+    const eligible=new Set(reviewList().map(x=>x.code));
+    if(data.eligibilityVerified!==true||!Array.isArray(owner.reviewable)||eligible.size!==required||
+       [...scores.keys()].some(code=>!eligible.has(code)))throw Error('Course verification failed');
+   }
    if(unlocked&&owner.pendingIndex){
     const index=await requestAPI('/v1/index',{pendingIndex:owner.pendingIndex},true);
     if(stale())return;
@@ -46,7 +53,7 @@ async function loadRatings(){
    if(stale())return;
    for(const entry of arr(owner.reviewable))entry.mine=scores.get(entry.course)||null;
    sharing=data.sharing===true;
-   reviewGate={owner,status:unlocked?'open':'locked',own:[...scores.keys()]};
+   reviewGate={owner,required,verified:data.eligibilityVerified,status:unlocked?'open':'locked',own:[...scores.keys()]};
    try{sessionStorage.setItem(authRecord,JSON.stringify(owner))}catch{}
   }
   averages=new Map((needsReviews()?[]:data.ratings).filter(o=>o&&codeOK(o.course)&&metrics.every(([k])=>Number.isFinite(o[k])&&o[k]>=1&&o[k]<=5)).map(o=>[o.course,o]));
@@ -54,7 +61,7 @@ async function loadRatings(){
  }catch{
   if(stale())return;
   reviewStatus='offline';averages.clear();
-  if(owner)reviewGate={owner,status:'offline',own:reviewGate.owner===owner?reviewGate.own:[]};
+  if(owner)reviewGate={...(reviewGate.owner===owner?reviewGate:{owner,own:[]}),status:'offline'};
  }
  if(stale())return;
  if(needsReviews()){
@@ -80,8 +87,8 @@ function gateExplanation(){
  const t=uiText;
  return '<ol class="gateSteps">'+
  guideStep('person',t('Sign in with KSE Hub','Увійдіть через KSE Hub'),t('Share My courses and Timetable to confirm enrollment and term dates. Your grades are excluded.','Надайте доступ до курсів і календаря триместрів, щоб підтвердити зарахування. Оцінки за навчання не потрібні.'))+
- guideStep('star',t('Rate five different courses','Оцініть п’ять різних курсів'),t('Choose courses from finished terms. Rate interest, difficulty, workload and usefulness. Earlier ratings count.','Виберіть курси завершених триместрів. Оцініть цікавість, складність, навантаження й користь. Раніше надані оцінки вже зараховано.'))+
- guideStep('magic',t('Explore your matches','Перегляньте добірку'),t('After your fifth rating, describe your goal, save courses and compare up to three at a time.','Після п’ятої оцінки вкажіть мету, зберігайте курси й порівнюйте до трьох за раз.'))+'</ol>';
+ guideStep('star',t('Rate up to five past courses','Оцініть до п’яти курсів'),t('Rate five eligible courses, or all of them if you have fewer. Earlier ratings count. If you have none, go straight to your matches.','Оцініть п’ять курсів із завершених триместрів. Якщо їх менше, оцініть усі. Попередні оцінки враховуються. Якщо курсів ще немає, добірка відкриється одразу.'))+
+ guideStep('magic',t('Explore your matches','Перегляньте добірку'),t('Describe your goal, save courses and compare up to three at a time.','Вкажіть мету, зберігайте курси й порівнюйте до трьох за раз.'))+'</ol>';
 }
 function gateHelp(){
  const t=uiText;
@@ -91,30 +98,35 @@ function gateHelp(){
  reviewList().some(x=>!x.mine)?'<button class="primary" data-a="rateNext">'+t('Rate courses','Оцінити курси')+'</button>':''));
 }
 function progressBar(){
- const n=gateCount();
- return '<div class="gateProgress" role="status"><div><strong>'+uiText('Courses rated','Оцінено курсів')+'</strong><b>'+n+' / '+reviewMinimum+'</b></div>'+
- '<div class="gateMeter" aria-hidden="true">'+Array.from({length:reviewMinimum},(_,i)=>'<i class="'+(i<n?'filled':'')+'"></i>').join('')+'</div></div>';
+ const n=gateCount(),required=reviewTarget();
+ return '<div class="gateProgress" role="status"><div><strong>'+uiText('Courses rated','Оцінено курсів')+'</strong><b>'+n+' / '+required+'</b></div>'+
+ '<div class="gateMeter" aria-hidden="true">'+Array.from({length:required},(_,i)=>'<i class="'+(i<n?'filled':'')+'"></i>').join('')+'</div></div>';
 }
 function reviewGateScreen(){
  const t=uiText,n=gateCount();
  const list=reviewList(),pending=list.filter(x=>!x.mine),rated=list.filter(x=>x.mine);
- const need=reviewMinimum-n,error=reviewGate.status==='offline',loading=reviewGate.status==='checking'||reviewGate.owner!==access;
- const short=pending.length<need;
+ const required=reviewTarget(),error=reviewGate.status==='offline',loading=reviewGate.status==='checking'||reviewGate.owner!==access;
+ const incomplete=reviewGate.verified===false||pending.length<required-n;
+ const title=loading||error||incomplete?t('Check your KSE courses','Перевірте свої курси KSE'):
+  t('Rate '+required+(required===1?' course':' courses')+' to unlock PeerPick',
+    'Оцініть '+required+(required===1?' курс':required<5?' курси':' курсів')+', щоб відкрити PeerPick');
  const row=x=>'<button class="gateRow" data-a="rate" data-k="'+x.code+'"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+x.year+' / '+(Number(x.year)+1)+' · '+t('Term ','Триместр ')+x.term+'</small></span><b>'+ic(x.mine?'check':'star',16)+(x.mine?t('Edit','Змінити'):t('Rate','Оцінити'))+'</b></button>';
- const head='<div class="gateWelcome"><div><span class="gateLabel">'+ic('lock',15)+'PeerPick · KSE Hub</span><h1>'+t('Rate 5 courses to unlock PeerPick','Оцініть 5 курсів, щоб відкрити PeerPick')+'</h1></div>'+gateLanguage()+'</div>';
+ const head='<div class="gateWelcome"><div><span class="gateLabel">'+ic('lock',15)+'PeerPick · KSE Hub</span><h1>'+title+'</h1></div>'+gateLanguage()+'</div>';
  const tools='<div class="gateTools"><button class="text" data-a="exports">'+t('Export my data','Експортувати дані')+'</button><button class="text" data-a="reconnect">'+t('Change Hub access','Доступ до Hub')+'</button>'+
  (sharing?'<button class="text" data-a="accessPrivate">'+t('Stop sharing preferences','Вимкнути поширення інтересів')+'</button>':'')+
  '<button data-a="wipe" class="text">'+t('Clear this tab','Очистити вкладку')+'</button><button class="text" data-a="signOut">'+t('Sign out','Вийти')+'</button></div>';
  const refresh='<button class="text" data-a="accessRetry">'+ic('check',15)+t('Check again','Перевірити ще раз')+'</button>';
  const warning=access.warning?'<p class="gateAlert">Check Connected apps in KSE Hub to revoke remaining access.</p>':'';
  if(loading)return '<div class="gateIntro">'+head+'<p role="status">'+t('Checking your previous ratings…','Перевіряємо попередні оцінки…')+'</p></div>'+tools;
- const info=t('Choose courses from finished terms. Your fifth rating opens recommendations, saved courses and comparisons.','Виберіть курси завершених триместрів. Після п’ятої оцінки відкриються добірка, збережені курси та порівняння.');
+ const info=required<reviewCap?
+  t('Rate each course below to see your recommendations. Earlier ratings count.','Оцініть усі курси зі списку, щоб побачити рекомендації. Попередні оцінки вже враховано.'):
+  t('Choose any five courses from finished terms. Earlier ratings count.','Оберіть будь-які п’ять курсів із завершених триместрів. Попередні оцінки вже враховано.');
  const note=error?t('We couldn’t confirm your ratings. Check again or sign in to refresh your session.','Не вдалося підтвердити оцінки. Повторіть перевірку або увійдіть ще раз.'):
- !access.data.history||!access.data.scopes?.includes('schedule')||!access.data.scopes?.includes('courses')?t('Allow My courses and Timetable in KSE Hub to verify enrollment and term dates.','Дозвольте My courses та Timetable в KSE Hub, щоб перевірити курси й дати триместрів.'):
- !Array.isArray(access.reviewable)||!access.data.terms?.length?t('Could not verify courses and term dates. Sign in again to refresh the import.','Не вдалося підтвердити курси й дати триместрів. Увійдіть повторно для оновлення.'):
- short?t('KSE has confirmed fewer than 5 eligible courses. You can rate them now and sign in again when another term ends.','KSE підтвердив менше ніж 5 доступних курсів. Їх можна оцінити вже зараз. Після закінчення наступного триместру увійдіть знову.'):'';
+ !access.data.scopes?.includes('schedule')||!access.data.scopes?.includes('courses')?t('Allow My courses and Timetable in KSE Hub to check your courses and term dates.','Дозвольте My courses та Timetable в KSE Hub, щоб перевірити курси й дати триместрів.'):
+ incomplete?t('Sign in again to refresh your course list and check how many ratings you need.','Увійдіть ще раз, щоб оновити список курсів і дізнатися, скільки оцінок потрібно.'):
+ '';
  const primary=pending.length&&!error?'<button class="primary" data-a="rateNext">'+ic('star',17)+t(n?'Continue rating':'Rate a course',n?'Продовжити оцінювання':'Оцінити курс')+'</button>':'<button class="primary" data-a="reconnect">'+t('Reconnect KSE Hub','Підключити KSE Hub повторно')+'</button>';
- return '<section class="gateIntro">'+head+'<p>'+info+'</p>'+progressBar()+warning+(note?'<p class="gateAlert">'+note+'</p>':'')+
+ return '<section class="gateIntro">'+head+(note?'':'<p>'+info+'</p>'+progressBar())+warning+(note?'<p class="gateAlert">'+note+'</p>':'')+
  '<div class="gateActions">'+primary+refresh+'</div><p class="gatePrivacy">'+ic('lock',15)+t('Other students only see averages from 3 or more reviewers. Your name and individual scores stay private.','Інші студенти бачать лише середні оцінки від трьох і більше авторів. Ім’я та окремі бали приховані.')+'</p></section>'+tools+
  (rated.length?'<details class="gateList"><summary>'+t('Your ratings','Ваші оцінки')+' · '+rated.length+'</summary>'+rated.map(row).join('')+'</details>':'')+
  (pending.length?'<section class="gateList"><h2>'+t('Choose a course','Оберіть курс')+' <small>· '+pending.length+'</small></h2>'+pending.map(row).join('')+'</section>':'');
@@ -127,7 +139,7 @@ function renderGate(){
  $('#hero').hidden=signed;
  $('#heroTitle').textContent=t('Find your electives','Знайдіть вибіркові курси');
  $('#planLabel').textContent=t('Student community','Студентська спільнота');
- $('#intro').textContent=t('Sign in with KSE Hub and anonymously rate 5 courses you took to unlock recommendations and comparisons.','Увійдіть через KSE Hub й анонімно оцініть 5 своїх курсів, щоб отримати рекомендації та порівнювати курси.');
+ $('#intro').textContent=t('Sign in with KSE Hub, rate up to five past courses anonymously and get recommendations for your goals.','Увійдіть через KSE Hub, анонімно оцініть до п’яти минулих курсів і отримайте рекомендації за вашими цілями.');
  if(needsHTTPS()){
   $('#intro').textContent=t('KSE sign-in requires a secure connection. Open the HTTPS version of PeerPick. If your browser shows a certificate warning, close the page and try again later.','Для входу через KSE потрібне захищене з’єднання. Відкрийте PeerPick через HTTPS. Якщо браузер попереджає про сертифікат, закрийте сторінку й спробуйте пізніше.');
   $('#connectButton').textContent=t('Open https://peerpick.study','Відкрити https://peerpick.study');

@@ -49,22 +49,22 @@ await test(`
  const source={data:{history:fakeHistory,terms:[{}],scopes:['courses','schedule'],electives:{session:'Test round',open:true,courses:[{title:'Applied Stochastic Processes',discipline_code:'MATH200',state:'open_for_enrollment',ects:4}]}},
  reviewable:fakeHistory.slice(0,6).map(x=>({course:x.discipline_code,year:2024,term:1,proof:'not-a-real-proof',mine:null})),token:'simulated',expires:Date.now()+200000,pendingIndex:'simulated-index'};
  const marks={interest:4,difficulty:2,workload:3,usefulness:4};
- let stored=new Map(),reads=0,offline=false,indexCalls=0;
+ let stored=new Map(),reads=0,offline=false,indexCalls=0,required=5,verified=true;
  const oldQuery=modal.querySelector;
  modal.querySelector=()=>({value:4});
  requestAPI=async (path,body,auth)=>{
   if(path==='/v1/ratings'){
    if(offline)throw Error('offline');
    if(auth)reads++;
-   return {minimum:3,verifiedOnly:true,enabled:true,ratings:[],unlocked:stored.size>=5,requiredReviews:5,
+   return {minimum:3,verifiedOnly:true,enabled:true,ratings:[],unlocked:stored.size>=required,requiredReviews:required,eligibilityVerified:verified,
     own:[...stored.entries()].map(([course,v])=>({course,...v}))};
   }
   assert(auth);
   if(path==='/v1/index'){
-   assert(stored.size>=5);assert.equal(body.pendingIndex,'simulated-index');indexCalls++;
+   assert(stored.size>=required);assert.equal(body.pendingIndex,'simulated-index');indexCalls++;
    return {history:fakeHistory.map(()=>({})),electives:[{semantic:{source:'syllabus',v:goalVectors['@quant']}}]};
   }
-  if(path==='/v1/personal'){assert(stored.size>=5);return {matches:[],minimum:3,sharing:false}}
+  if(path==='/v1/personal'){assert(stored.size>=required);return {matches:[],minimum:3,sharing:false}}
   assert.equal(path,'/v1/review');assert.equal(body.proof,'not-a-real-proof');
   if(body.action==='remove')stored.delete(body.course);else stored.set(body.course,body.scores);
   return {mine:stored.get(body.course)||null};
@@ -84,7 +84,8 @@ await test(`
  await click('saved');assert($('#finder').hidden);
  applyGoal('I want to become a quant');assert(!hasGoal());
  assert.equal(indexCalls,0);
- access.reviewable=access.reviewable.slice(0,2);render();assert($('#reviewGate').innerHTML.includes('fewer than 5'));
+ access.reviewable=access.reviewable.slice(0,2);render();
+ assert(needsReviews());assert($('#reviewGate').innerHTML.includes('Sign in again'));
  access=structuredClone(source);
  for(let i=0;i<3;i++)stored.set('DEMO'+i,marks);
  await checkReviews();assert(needsReviews());assert.equal(gateCount(),3);
@@ -105,6 +106,47 @@ await test(`
  offline=false;stored.set('DEMO4',marks);await checkReviews();assert(!needsReviews());
  resetConnection();render();assert(needsReviews());assert.equal(gateCount(),0);assert(!$('#cards').innerHTML);
  sessionStorage.removeItem('peerpick.lang');goalLocale='en';delete state.myRatings;
+ // Apply only server-confirmed reductions, including a genuine empty history.
+ for(const count of [0,1,2,3,4,5,6]){
+  stored.clear();indexCalls=0;
+  access=structuredClone(source);
+  access.reviewable=access.reviewable.slice(0,count);
+  required=Math.min(count,5);
+  if(count===0)delete access.pendingIndex;
+  for(let i=0;i<required-1;i++)stored.set('DEMO'+i,marks);
+  await checkReviews(true);
+  assert.equal(reviewTarget(),required);
+  if(count){
+   assert(needsReviews());
+   const ui=$('#reviewGate').innerHTML;
+   assert(ui.includes('Rate '+required+(required===1?' course ':' courses ')+'to unlock PeerPick'));
+   assert(ui.includes((required-1)+' / '+required));
+   assert.equal((ui.match(/<i class="/g)||[]).length,required);
+   const last='DEMO'+(required-1);
+   reviewDialog(last,true);
+   assert(modal.innerHTML.includes('Save &amp; unlock'));
+   assert(modal.innerHTML.includes((required-1)+' / '+required));
+   modal.close();await gateAction('accessLang','uk',{});
+   assert($('#reviewGate').innerHTML.includes('Оцініть '+required+(required===1?' курс,':required<5?' курси,':' курсів,')));
+   reviewDialog(last,true);assert(modal.innerHTML.includes('Зберегти й відкрити'));
+   await sendRating(last,'save',{});
+   assert.equal(indexCalls,1);modal.close();
+  }
+  assert(!needsReviews());assert(!$('#finder').hidden);assert(picks);
+  await checkReviews();assert(!needsReviews());
+  if(count){
+   await sendRating('DEMO0','remove',{});
+   assert(needsReviews());assert($('#finder').hidden);
+  }
+  resetConnection();modal.close();goalLocale='en';
+ }
+ access=structuredClone(source);access.reviewable=[];stored.clear();verified=false;required=5;
+ await checkReviews();assert(needsReviews());assert($('#reviewGate').innerHTML.includes('Sign in again'));
+ for(const invalid of [0,-1,6,1.5,'1',null]){
+  required=invalid;await checkReviews();assert(needsReviews());assert.equal(reviewGate.status,'offline');
+ }
+ resetConnection();render();sessionStorage.removeItem('peerpick.lang');
+ console.log('PASS verified thresholds, zero through six courses, both languages, progress, final action, removal and incomplete imports.');
  requestAPI=oldAPI;modal.querySelector=oldQuery;modal.close();
  console.log('PASS verified user access gate, guests, duplicate edits, progress, offline, index release, removal and logout.');
 })()

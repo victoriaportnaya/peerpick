@@ -50,7 +50,7 @@ function showConnection(reconnect=false){
   ['electives',t('Elective round','Вибіркові курси'),t('See offerings and skip your selections and waiting lists.','Завантажити перелік курсів та виключити ваші заявки й черги.')],
   ['schedule',t('Term dates (Timetable)','Дати триместрів (Timetable)'),t('Verify that a term has ended. Weekly classes are optional.','Перевірити завершення триместру. Розклад занять завантажується окремо за бажанням.')]
  ];
- const intro=t('Rate 5 different past courses to unlock PeerPick. Your earlier verified ratings count. Share My courses and Timetable to rate new courses.','Для доступу до PeerPick оцініть 5 різних курсів. Попередні підтверджені оцінки враховано. Для нових надайте доступ до My courses і Timetable.');
+ const intro=t('Share My courses and Timetable to check which courses you can rate. Rate five, or all if you have fewer. Earlier ratings count. If there are none, you can start right away.','Надайте доступ до My courses і Timetable для перевірки курсів. Оцініть п’ять курсів або всі, якщо їх менше. Попередні оцінки враховуються. Якщо курсів ще немає, добірка відкриється одразу.');
  const consent='<p class="loginIntro">'+ic('magic',19)+intro+'</p><p class="fine">'+t('PeerPick is an independent project by ','PeerPick — незалежний проєкт ')+
  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?t('For deletion or support, contact ','Видалення даних і підтримка — ')+escapeText(contact)+'.':'')+'</p>'+
  '<p class="outcome">'+t('KSE Hub returns you to ','Після входу KSE Hub поверне вас на ')+'<b>peerpick.study</b>. '+t('The PeerPick server at ','Сервер PeerPick на ')+'<b>peerpick-kse.ikucha.chatgpt.site</b> '+t('exchanges the one-time code and processes the records you select.','обмінює одноразовий код і обробляє вибрані вами дані.')+'</p>'+
@@ -185,7 +185,7 @@ async function feedbackClick(a,k,btn){
  if(a==='skipReview'){skippedReviews.add(k);return offerReviews()}
  if(a==='keepNote'){rememberNote(k);modal.close();render();msg('Private note saved in this tab')}
  if(a==='publishRating')await sendRating(k,'save',btn);
- if(a==='removeRating')show(uiText('Remove this rating?','Видалити оцінку?'),'<p>'+uiText('This rating will no longer count. Fewer than five rated courses locks PeerPick until you rate another course. Your private note stays in this tab.','Ця оцінка більше не враховуватиметься. Якщо залишиться менше п’яти оцінок, доступ відновиться після нової оцінки. Приватна нотатка залишиться у вкладці.')+'</p><p id="rateMessage" role="status"></p>','<button class="secondary" data-a="rate" data-k="'+k+'">Cancel</button><button class="primary" data-a="confirmRemove" data-k="'+k+'">Remove rating</button>');
+ if(a==='removeRating')show(uiText('Remove this rating?','Видалити оцінку?'),'<p>'+uiText('This rating will no longer count. If you fall below your required count, you’ll need to rate another course to reopen your matches. Your private note stays in this tab.','Ця оцінка більше не враховуватиметься. Якщо оцінок стане менше, ніж потрібно, доведеться знову оцінити курс, щоб побачити добірку. Приватна нотатка залишиться у вкладці.')+'</p><p id="rateMessage" role="status"></p>','<button class="secondary" data-a="rate" data-k="'+k+'">Cancel</button><button class="primary" data-a="confirmRemove" data-k="'+k+'">Remove rating</button>');
  if(a==='confirmRemove')await sendRating(k,'remove',btn);
  if(a==='asCSV'||a==='asJSON')downloadData(a==='asCSV');
  if(a==='exports')exportModal();
