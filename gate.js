@@ -86,9 +86,9 @@ function gateLanguage(){
 function gateExplanation(){
  const t=uiText;
  return '<ol class="gateSteps">'+
- guideStep('person',t('Sign in with KSE Hub','Увійдіть через KSE Hub'),t('Share My courses and Timetable to confirm enrollment and term dates. Your grades are excluded.','Надайте доступ до курсів і календаря триместрів, щоб підтвердити зарахування. Оцінки за навчання не потрібні.'))+
- guideStep('star',t('Rate up to five past courses','Оцініть до п’яти курсів'),t('Rate five eligible courses, or all of them if you have fewer. Earlier ratings count. If you have none, go straight to your matches.','Оцініть п’ять курсів із завершених триместрів. Якщо їх менше, оцініть усі. Попередні оцінки враховуються. Якщо курсів ще немає, добірка відкриється одразу.'))+
- guideStep('magic',t('Explore your matches','Перегляньте добірку'),t('Describe your goal, save courses and compare up to three at a time.','Вкажіть мету, зберігайте курси й порівнюйте до трьох за раз.'))+'</ol>';
+ guideStep('person',t('Sign in with KSE Hub','Увійдіть через KSE Hub'),t('Share courses and term dates. Grades stay private.','Додайте курси й дати триместрів. Без оцінок за іспити.'))+
+ guideStep('star',t('Rate up to 5 courses','Оцініть до 5 курсів'),t('Fewer than 5? Rate all. None? Start now.','Менше п’яти? Оцініть усі. Жодного? Почніть одразу.'))+
+ guideStep('path',t('My path','Мій шлях'),t('Plan electives by year. Enroll in Hub.','Сплануйте вибіркові за роками. Запис у Hub.'))+'</ol>';
 }
 function gateHelp(){
  const t=uiText;
@@ -110,7 +110,7 @@ function reviewGateScreen(){
  const title=loading||error||incomplete?t('Check your KSE courses','Перевірте свої курси KSE'):
   t('Rate '+required+(required===1?' course':' courses')+' to unlock PeerPick',
     'Оцініть '+required+(required===1?' курс':required<5?' курси':' курсів')+', щоб відкрити PeerPick');
- const row=x=>'<button class="gateRow" data-a="rate" data-k="'+x.code+'"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+x.year+' / '+(Number(x.year)+1)+' · '+t('Term ','Триместр ')+x.term+'</small></span><b>'+ic(x.mine?'check':'star',16)+(x.mine?t('Edit','Змінити'):t('Rate','Оцінити'))+'</b></button>';
+ const row=x=>'<button class="gateRow" data-a="rate" data-k="'+x.code+'"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+t('Term ','Триместр ')+x.term+'</small></span><b>'+ic(x.mine?'check':'star',16)+(x.mine?t('Edit','Змінити'):t('Rate','Оцінити'))+'</b></button>';
  const head='<div class="gateWelcome"><div><span class="gateLabel">'+ic('lock',15)+'PeerPick · KSE Hub</span><h1>'+title+'</h1></div>'+gateLanguage()+'</div>';
  const tools='<div class="gateTools"><button class="text" data-a="exports">'+t('Export my data','Експортувати дані')+'</button><button class="text" data-a="reconnect">'+t('Change Hub access','Доступ до Hub')+'</button>'+
  (sharing?'<button class="text" data-a="accessPrivate">'+t('Stop sharing preferences','Вимкнути поширення інтересів')+'</button>':'')+
@@ -118,18 +118,16 @@ function reviewGateScreen(){
  const refresh='<button class="text" data-a="accessRetry">'+ic('check',15)+t('Check again','Перевірити ще раз')+'</button>';
  const warning=access.warning?'<p class="gateAlert">Check Connected apps in KSE Hub to revoke remaining access.</p>':'';
  if(loading)return '<div class="gateIntro">'+head+'<p role="status">'+t('Checking your previous ratings…','Перевіряємо попередні оцінки…')+'</p></div>'+tools;
- const info=required<reviewCap?
-  t('Rate each course below to see your recommendations. Earlier ratings count.','Оцініть усі курси зі списку, щоб побачити рекомендації. Попередні оцінки вже враховано.'):
-  t('Choose any five courses from finished terms. Earlier ratings count.','Оберіть будь-які п’ять курсів із завершених триместрів. Попередні оцінки вже враховано.');
+ const info=t('Earlier ratings count.','Попередні оцінки враховано.');
  const note=error?t('We couldn’t confirm your ratings. Check again or sign in to refresh your session.','Не вдалося підтвердити оцінки. Повторіть перевірку або увійдіть ще раз.'):
  !access.data.scopes?.includes('schedule')||!access.data.scopes?.includes('courses')?t('Allow My courses and Timetable in KSE Hub to check your courses and term dates.','Дозвольте My courses та Timetable в KSE Hub, щоб перевірити курси й дати триместрів.'):
  incomplete?t('Sign in again to refresh your course list and check how many ratings you need.','Увійдіть ще раз, щоб оновити список курсів і дізнатися, скільки оцінок потрібно.'):
  '';
  const primary=pending.length&&!error?'<button class="primary" data-a="rateNext">'+ic('star',17)+t(n?'Continue rating':'Rate a course',n?'Продовжити оцінювання':'Оцінити курс')+'</button>':'<button class="primary" data-a="reconnect">'+t('Reconnect KSE Hub','Підключити KSE Hub повторно')+'</button>';
  return '<section class="gateIntro">'+head+(note?'':'<p>'+info+'</p>'+progressBar())+warning+(note?'<p class="gateAlert">'+note+'</p>':'')+
- '<div class="gateActions">'+primary+refresh+'</div><p class="gatePrivacy">'+ic('lock',15)+t('Other students only see summaries from 3 or more reviewers. Your name and individual scores stay private.','Інші студенти бачать лише зведені дані від трьох і більше авторів. Ім’я та окремі бали приховані.')+'</p></section>'+tools+
- (rated.length?'<details class="gateList"><summary>'+t('Your ratings','Ваші оцінки')+' · '+rated.length+'</summary>'+rated.map(row).join('')+'</details>':'')+
- (pending.length?'<section class="gateList"><h2>'+t('Choose a course','Оберіть курс')+' <small>· '+pending.length+'</small></h2>'+pending.map(row).join('')+'</section>':'');
+ '<div class="gateActions">'+primary+refresh+'</div><p class="gatePrivacy">'+ic('lock',15)+t('Anonymous summaries after 3 reviews.','Анонімне зведення від трьох оцінок.')+'</p></section>'+tools+
+ (rated.length?'<details class="gateList"><summary>'+t('Your ratings','Ваші оцінки')+' · '+rated.length+'</summary>'+byAcademicYear(rated,row)+'</details>':'')+
+ (pending.length?'<section class="gateList"><h2>'+t('Choose a course','Оберіть курс')+' <small>· '+pending.length+'</small></h2>'+byAcademicYear(pending,row)+'</section>':'');
 }
 
 function renderGate(){
@@ -139,7 +137,7 @@ function renderGate(){
  $('#hero').hidden=signed;
  $('#heroTitle').textContent=t('Find your electives','Знайдіть вибіркові курси');
  $('#planLabel').textContent=t('Student community','Студентська спільнота');
- $('#intro').textContent=t('Sign in with KSE Hub, rate up to five past courses anonymously and get recommendations for your goals.','Увійдіть через KSE Hub, анонімно оцініть до п’яти минулих курсів і отримайте рекомендації за вашими цілями.');
+ $('#intro').textContent=t('Tell us your goal. Get a course plan for every year.','Вкажіть мету й отримайте план курсів на всі роки навчання.');
  if(needsHTTPS()){
   $('#intro').textContent=t('KSE sign-in requires a secure connection. Open the HTTPS version of PeerPick. If your browser shows a certificate warning, close the page and try again later.','Для входу через KSE потрібне захищене з’єднання. Відкрийте PeerPick через HTTPS. Якщо браузер попереджає про сертифікат, закрийте сторінку й спробуйте пізніше.');
   $('#connectButton').textContent=t('Open https://peerpick.study','Відкрити https://peerpick.study');

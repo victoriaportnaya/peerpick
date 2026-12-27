@@ -38,19 +38,20 @@ function resetConnection(){
  clearSimilar();access=null;endPicks();
  try{sessionStorage.removeItem(authRecord);sessionStorage.removeItem(topicFlag);sessionStorage.removeItem(inferFlag);sessionStorage.removeItem(proofName);sessionStorage.removeItem(stateName)}catch{}
 }
-function showConnection(reconnect=false){
+function showConnection(reconnect=false,includePlan=false){
  if(needsHTTPS())return window.location.replace(secureHome);
  if(inHub()&&!reconnect)return importPreview();
  const selected=new Set(['courses','program','electives','schedule',...(reconnect?arr(access?.data?.scopes):[])]);
+ if(includePlan)selected.add('study_plan');
  const t=uiText;
  const fields=[
   ['courses',t('My courses','Мої курси'),t('Use your history and verify enrollment for reviews.','Врахувати навчання й підтвердити зарахування для відгуків.')],
   ['program',t('Program','Програма'),t('Match your degree level.','Врахувати рівень освіти.')],
-  ['study_plan',t('Study plan & minors','Навчальний план і майнори'),t('See program requirements.','Показати вимоги програми.')],
+  ['study_plan',t('Study plan & minors','Навчальний план і майнори'),t('Include program courses in My path.','Додати курси програми до «Мого шляху».')],
   ['electives',t('Elective round','Вибіркові курси'),t('See offerings and skip your selections and waiting lists.','Завантажити перелік курсів та виключити ваші заявки й черги.')],
   ['schedule',t('Term dates (Timetable)','Дати триместрів (Timetable)'),t('Verify that a term has ended. Weekly classes are optional.','Перевірити завершення триместру. Розклад занять завантажується окремо за бажанням.')]
  ];
- const intro=t('Share My courses and Timetable to check which courses you can rate. Rate five, or all if you have fewer. Earlier ratings count. If there are none, you can start right away.','Надайте доступ до My courses і Timetable для перевірки курсів. Оцініть п’ять курсів або всі, якщо їх менше. Попередні оцінки враховуються. Якщо курсів ще немає, добірка відкриється одразу.');
+ const intro=t('My courses and Timetable verify past terms. Add Study plan to see your program by year.','Курси й календар підтверджують минулі триместри. Додайте навчальний план для огляду програми за роками.');
  const consent='<p class="loginIntro">'+ic('magic',19)+intro+'</p><p class="fine">'+t('PeerPick is an independent project by ','PeerPick — незалежний проєкт ')+
  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?t('For deletion or support, contact ','Видалення даних і підтримка — ')+escapeText(contact)+'.':'')+'</p>'+
  '<p class="outcome">'+t('KSE Hub returns you to ','Після входу KSE Hub поверне вас на ')+'<b>peerpick.study</b>. '+t('The PeerPick server at ','Сервер PeerPick на ')+'<b>peerpick-kse.ikucha.chatgpt.site</b> '+t('exchanges the one-time code and processes the records you select.','обмінює одноразовий код і обробляє вибрані вами дані.')+'</p>'+

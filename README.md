@@ -19,6 +19,17 @@ The server checks the student’s stored verified ratings before returning avera
 3. Open a course to check its suggested background against your syllabus. Compare up to three options or save a shortlist.
 4. **Peer reviews** lets signed-in students review eligible courses, edit or delete their ratings and compare published averages. Older peer files stay in a separate private comparison. They cannot unlock a course or change its rank.
 
+## My path
+
+After sign-in and the required ratings, open **My path**. Enter a goal in English or Ukrainian or start with your existing interests. **Adjust plan** changes the estimated start year, duration and elective counts. The default is three electives per remaining year, including existing electives and requests. **Swap** replaces a suggestion. Changing the goal releases manual choices. Changes stay in the current Hub tab session. **Print / PDF** expands the timeline for a personal copy.
+
+- History, current courses, requests and the optional **Study plan** are separate from suggestions. Progress counts courses from past terms among the records and suggestions displayed for the selected years. It cannot establish exam results or degree completion.
+- The planner uses the Hub calendar when available and otherwise assumes a September academic year in Kyiv. It estimates four years for a bachelor's or PhD program and two for a master's. Adjust these for your degree. Records with missing dates or outside the selected period have a separate section.
+- A live round is tied to its academic year. With a program code, opening My path requests that year's three catalog terms using the existing signed-in API. **Plan sources** can load another reference year. Program-specific elective listings, past offerings, imported courses and the public Applied Mathematics examples are planning aids. Confirm availability, eligibility and credits in KSE Hub.
+- The planner uses the regular course ranking, checks preparation against earlier years and favors courses that build toward later topics. It omits recorded courses and duplicates. It leaves unmatched slots open. It never submits enrollment requests.
+
+Use **By study year** in Discover or Saved to group results. The year filter appears when the list includes different years. Reviews are grouped by academic year, newest first.
+
 ## Automatic matching after KSE Hub sign-in
 
 Choose **Login with KSE Hub**. My courses, Program, Elective round and Timetable are preselected and can be unchecked. By default the Timetable permission reads only the academic calendar. Importing a week of classes requires a separate opt-in. Once your rating requirement is met, matching runs automatically in the current tab. The round supplied by KSE takes priority over the public list. A closed round is labeled as a preview. When the round is missing, the app identifies the fallback catalog and offers to update permissions.

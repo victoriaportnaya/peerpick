@@ -45,7 +45,7 @@ function parseCatalog(text){
   const known=courses.slice(0,verifiedSize).find(c=>c.title.toLowerCase()===title.toLowerCase());
   const tags=[...new Set(arr(x.tags).filter(k=>typeof k==='string'&&Object.hasOwn(subjects,k)))].slice(0,2);
   const n=x.n!=null&&Number.isInteger(+x.n)&&+x.n>=0&&+x.n<=50000?Number(x.n):null;
-  keep.set(id,{id,title:escapeText(title),study:documentTopics(x)||usableTopics(x.study),n,ects:x.ects>0&&x.ects<=120?+x.ects:0,level:['MA','PhD','BA'].includes(x.level)?x.level:'BA',format:Object.values(formats).includes(x.format)?x.format:'Check Hub',grade:['Pass/fail','Exam'].includes(x.grade_type)?x.grade_type:'Check Hub',tags:tags.length?tags:known?.tags||['other'],req:known?.req||[],note:'Imported in this tab. Confirm course details with the university.'});
+  keep.set(id,{id,academicYear:yearInt(x.year),studyYear:studyInt(x.study_year)||studyInt(x.year)||studyInt(known?.year),required:/required|compulsor|mandatory|обов.язк/i.test(x.kind||''),title:escapeText(title),study:documentTopics(x)||usableTopics(x.study),n,ects:x.ects>0&&x.ects<=120?+x.ects:0,level:['MA','PhD','BA'].includes(x.level)?x.level:'BA',format:Object.values(formats).includes(x.format)?x.format:'Check Hub',grade:['Pass/fail','Exam'].includes(x.grade_type)?x.grade_type:'Check Hub',tags:tags.length?tags:known?.tags||['other'],req:known?.req||[],note:'Imported in this tab. Confirm course details with the university.'});
  }
  if(!keep.size)throw Error('Invalid format');
  return [...keep.values()];

@@ -220,7 +220,7 @@ const goalUI={
   none:'Для цієї цілі в списку немає збігів. Уточніть навичку або перегляньте всі курси.',filtered:'За цими фільтрами немає збігів із ціллю.',entry:'Назва курсу',reset:'Очистити фільтри',more:'Показати ще',
   examples:[['Інженерія','Хочу стати інженером'],['Кількісні фінанси','Хочу стати квантом. Які курси мені допоможуть?'],['Дослідження в ML','Хочу вступити до аспірантури з машинного навчання.'],['Власний бізнес','Хочу створити стартап і знайти перших клієнтів.']]}
 };
-const hasGoal=()=>section==='discover'&&!!goal;
+const hasGoal=()=>['discover','path'].includes(section)&&!!goal;
 function sizeGoal(){
  const field=$('#goalInput');
  if(!field?.style)return;
@@ -229,18 +229,22 @@ function sizeGoal(){
 }
 function paintGoal(){
  const box=$('#goalPanel'),ui=goalUI[goalLocale];
- box.hidden=section!=='discover';
+ box.hidden=section!=='discover'&&section!=='path';
  if(box.hidden)return;
  box.lang=goalLocale;
  $('#goalEN').setAttribute?.('aria-pressed',String(goalLocale==='en'));
  $('#goalUK').setAttribute?.('aria-pressed',String(goalLocale==='uk'));
  $('#goalTitle').innerHTML=ic('magic',19)+ui.label;
  $('#goalInput').placeholder=ui.placeholder;
- $('#goalApply').innerHTML=(goal?ui.update:ui.apply)+ic('search',17);
+ $('#goalApply').innerHTML=(section==='path'?uiText('Update path','Оновити шлях'):goal?ui.update:ui.apply)+ic('search',17);
  $('#goalNote').innerHTML=ic('lock',13)+ui.note;
  $('#goalSuggestions').innerHTML=goal?
   '<button class="text" data-a="goalClear">'+ic('cross',15)+ui.clear+'</button><button class="text" data-a="goalToggle">'+(goalOnly?ui.all:ui.only)+'</button>':
   '<span>'+ui.try+'</span>'+ui.examples.map(([label],i)=>'<button data-a="goalExample" data-k="'+i+'">'+label+'</button>').join('');
+ if(section==='path'){
+  $('#goalReport').innerHTML=goal?.corrections?.length?'<small>'+uiText('Interpreted as ','Розпізнано як ')+goal.corrections.map(escapeText).join(', ')+'</small>':'';
+  if(goal)$('#goalSuggestions').innerHTML='<button class="text" data-a="goalClear">'+ic('cross',15)+ui.clear+'</button>';
+ }
  sizeGoal();
 }
 // Stay within the eligible courses, including any filters and explicit exclusions.
@@ -272,7 +276,7 @@ function goalReport(list,stats,filtered,mode){
  const el=$('#goalReport');
  if(!hasGoal()){el.innerHTML='';return}
  const ui=goalUI[goalLocale],paths=goal.paths.map(p=>p[goalLocale]);
- const focus=goal.focus.slice(0,6).map(k=>goalLabel(k,goalLocale)).filter(x=>!paths.includes(x));
+ const focus=goal.focus.slice(0,2).map(k=>goalLabel(k,goalLocale)).filter(x=>!paths.includes(x));
  const avoid=[...goal.avoid].slice(0,4).map(k=>goalLabel(k,goalLocale));
  const count=list.filter(c=>stats.get(c)?.goal?.relevant).length;
  const caption=goalLocale==='uk'?'Збігів за ціллю — '+count:count+' goal match'+(count===1?'':'es');
@@ -314,12 +318,14 @@ function applyGoal(text){
   $('#goalInput').focus?.();
   return;
  }
+ if(goal?.text!==next.text&&access?.pathPrefs)planPrefs({pins:{}});
  goal=next;goalOnly=true;storeGoal();
  $('#goalInput').value=goal.text;
  // Start fresh with the student's default degree level and enrollment exclusions.
  $('#q').value='';f=emptyFilters();
  order='smart';size=12;
  render();
+ if(section==='path'){$('#special').scrollIntoView?.({block:'start'});return}
  $('#listHead').focus?.({preventScroll:true});
  // Show the interpreted goal and the first results together.
  $('#goalReport').scrollIntoView?.({block:'start'});
@@ -331,7 +337,7 @@ function goalClick(a,k){
  if(a==='goalLanguage'&&(k==='en'||k==='uk')){
   changeLanguage(k);
  }
- if(a==='goalClear'){forgetGoal();order='smart';size=12;render();$('#goalInput').focus?.({preventScroll:true})}
+ if(a==='goalClear'){if(access?.pathPrefs)planPrefs({pins:{}});forgetGoal();order='smart';size=12;render();$('#goalInput').focus?.({preventScroll:true})}
  if(a==='goalToggle'&&goal){goalOnly=!goalOnly;storeGoal();size=12;order='smart';render()}
 }
 function initGoals(){

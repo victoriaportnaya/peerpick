@@ -153,7 +153,7 @@ await test(`
 `);
 // Exercise the existing independent ranker and form tests in an unlocked UI fixture.
 // The preceding integration test exercises the real gate without any overrides.
-test('needsReviews=()=>false;render()');
+test('const checkRealGate=needsReviews;needsReviews=()=>false;render()');
 test(`
 const row=(discipline_code,title,state='open_for_enrollment',extra={})=>({discipline_code,title,state,ects:4,...extra});
 const records=[row('MATH100','Probability and Measure','enrolled'),row('MATH101','Real Analysis','completed'),
@@ -516,4 +516,110 @@ test(`
  resetConnection();assert.equal(forecastFor(c),null);assert(!cards().includes('Similar students'));
  console.log('PASS typo and career searches, narrow rounds, exclusions, bilingual forecasts, source labels, preference ranking, edits and privacy.');
 }
+`);
+
+await test(`
+(async()=>{
+ needsReviews=checkRealGate;
+ resetConnection();clearLocalExtras();p=blank();state.planned=[];state.onlyMine=false;
+ peers=[];averages.clear();goalLocale='en';go('discover');
+ assert.equal(buildPath(),null);assert(!$('#special').innerHTML);
+ const course=(discipline_code,title,year,term,state='enrolled',kind='mandatory',ects=4)=>({discipline_code,title,year,term,state,kind,ects});
+ const history=[course('CM10','Calculus I',2025,1),course('CS100','Introduction to Programming',2025,1),course('ENG10','Academic Writing',2025,2),course('MATH140','Linear Algebra',2025,2),course('BA105','Business Fundamentals',2025,3,'enrolled','elective'),course('MATH200','Probability and Measure',2026,1,'in_progress')];
+ const reviewable=history.slice(0,5).map((x,i)=>({course:x.discipline_code,year:x.year,term:x.term,proof:'test',mine:{interest:i<3?4:5,difficulty:3,usefulness:4,workload:2}}));
+ const plan=[course('MATH200','Probability and Measure',2026,1),course('STAT210','Mathematical Statistics',2026,2),course('ECO301','Microeconomics',2027,1),course('RES401','Capstone Project',2028,3)];
+ const offerings=['Introduction to Digital Business','Startups and Venture Creation','Financial Accounting','Control Theory and System Dynamics','Industrial Automation and Robotics','Data Analysis Fundamentals','Investments','Social Science Research Project'].map((name,i)=>course('CASE'+i,name,2026,2,'open_for_enrollment','elective'));
+ access={token:'fixture-only',expires:Date.now()+300000,infer:true,reviewable,data:{history,plan,program:{level:'BA',graduation:2029,name:'Applied Mathematics'},electives:{session:'Spring 2027',year:2026,open:true,courses:offerings}}};
+ access.data.terms=[{type:'term',year:2026,term:1,start:'2020-01-01',end:'2099-12-31'}];
+ reviewGate={owner:access,status:'open',own:reviewable.map(x=>x.course),required:5};startPicks();applyGoal('I want to start a business');
+ const now=new Date('2026-12-27T12:00:00Z');
+ const data=access.data;
+ const path=()=>buildPath(now),all=()=>path().years.flatMap(y=>y.suggestions);
+ assert(!needsReviews());assert.equal(path().dates.current,2);
+ assert.equal(path().years.length,4);
+ assert.equal(path().records.filter(r=>r.kind==='past').length,5);
+ assert.equal(path().records.filter(r=>r.id==='MATH200').length,1);
+ assert.equal(path().years[0].slots,0);
+ assert.equal(all().length,9);assert.equal(new Set(all().map(x=>pathTitle(x.c))).size,9);
+ assert(all().every(x=>!picks.excluded(x.c)));
+ for(const y of path().years)for(const s of y.suggestions){
+  assert(!s.exact||y.year===s.exact);
+  assert(!s.recommended||s.recommended<=y.year);
+ }
+ assert(path().years[1].suggestions.some(s=>s.c.id==='CASE1'));
+ assert.equal(courseYear({id:'CODE400'},path().dates),0);
+ assert.equal(courseYear({academicYear:2027},path().dates),3);
+ assert.equal(pathDates({program:{level:'MA',graduation:2028}},now).length,2);
+ assert.equal(pathDates({history:[]},new Date('2026-08-31T20:00Z')).today,2025);
+ assert.equal(pathDates({history:[]},new Date('2026-08-31T22:00Z')).today,2026);
+ assert.equal(pathDates({terms:[{type:'term',start:'2026-08-20',end:'2026-09-30',year:2026}]},new Date('2026-08-23T00:00Z')).today,2026);
+ const grouped=byAcademicYear([history[1],history[5]],r=>r.title);
+ assert(grouped.indexOf('2026–27')<grouped.indexOf('2025–26'));
+ order='year';render();assert(cards().includes('catalogYear">Year 2'));
+ f.yearFilter='y3';results();assert(!cards().includes('data-a="detail"'));
+ f.yearFilter='y2';results();assert(cards().includes('Startups and Venture Creation'));
+ pathAction('path','');assert.equal(section,'path');assert($('#catalogView').hidden);
+ const view=()=>$('#special').innerHTML;
+ assert(view().includes('5 / 18')&&view().includes('Study plan')&&view().includes('9 suggested'));
+ planPrefs({pins:{'2-0':'CASE2'},counts:{3:2,4:0}});
+ assert.equal(path().years[1].suggestions[0].c.id,'CASE2');
+ assert.equal(path().years[2].suggestions.length,2);
+ assert.equal(path().years[3].suggestions.length,0);
+ assert(!JSON.stringify(exportData()).includes('pathPrefs'));
+ applyGoal('Хочу стати квантом');assert.equal(section,'path');
+ assert.equal(Object.keys(access.pathPrefs.pins).length,0);
+ assert(view().includes('Мій шлях')&&view().includes('Рекомендовані вибіркові'));
+ assert(all().some(x=>x.c.title==='Financial Mathematics'));
+ assert(all().some(x=>x.buildsOn));
+ access.pathPrefs={};
+ offerings.push({...course('Q101','Queued course',2026,2,'open_for_enrollment'),wait:2},
+  {...course('ASK2','Reserved course',2026,2,'open_for_enrollment'),selection:'request'},
+  course('CLS1','Closed course',2026,3,'closed_for_enrollment'),
+  course('DUP1','   CALCULUS i ',2026,2,'open_for_enrollment'),
+  course('DROP1','Not offered',2026,1,'cancelled'));
+ data.history.push(course('REJ1','No longer enrolled',2026,1,'withdrawn'));
+ data.plan.push(course('UNK1','Undated course',0,0),course('EAR1','Older record',2020,1));
+ startPicks();go('path');
+ assert.equal(path().years[1].reserved,2);assert.equal(path().years[1].slots,1);
+ assert.equal(path().other.length,2);
+ assert(!view().includes('No longer enrolled')&&!view().includes('Not offered'));
+ assert(!path().pool.some(x=>['DROP1','CLS1','DUP1','Q101','ASK2'].includes(x.c.id)));
+ assert.equal(pathCredits([{ects:4},{ects:null},{ects:2.5}]),6.5);
+ console.log('PASS multi-year progression, goals, prerequisite links, dates, credits, sorting, limits, swaps, waitlists, duplicates and incomplete years.');
+
+ changeLanguage('en');go('discover');data.program.code='TEST_BA';
+ const calls=[],api=requestAPI;
+ requestAPI=async(url,body,login)=>{
+  calls.push({url,body,login});
+  if(url.includes('term=2'))throw Error('Offline');
+  return {courses:[
+   row('AA55','Startup <lab>',undefined,{programs:[['TEST_BA','program_elective']]}),
+   row('AA56','Mandatory course',undefined,{programs:[['TEST_BA','mandatory']]}),
+   row('AA57','Foreign program',undefined,{programs:[['ABC','elective']]}),
+   row('AA58','MA seminar',undefined,{level:'MA',kind:'elective'})]};
+ };
+ await pathAction('path','');const cat=pathCatalog.get(access);
+ assert.equal(calls.length,3);
+ assert(calls.every((r,i)=>r.url==='/v1/catalog?year=2026&term='+(i+1)+'&program=TEST_BA'&&r.login&&!r.body));
+ assert.equal(cat.courses.length,1);assert.equal(cat.courses[0].title,'Startup &lt;lab&gt;');
+ assert(cat.status.includes('Partial'));assert(path().pool.some(x=>x.c.id==='AA55'));
+ await pathAction('path','');assert.equal(calls.length,3);
+ requestAPI=async()=>{throw Error('Offline')};
+ await loadPathCatalog(2025);assert.equal(pathCatalog.get(access).courses,cat.courses);
+ reviewGate.status='locked';render();assert(!path());assert(!view());
+ reviewGate.status='open';render();
+ const original=access;
+ let resolve;
+ requestAPI=()=>new Promise(done=>{resolve=done});
+ const later=loadPathCatalog(2025);
+ resetConnection();render();resolve({courses:[row('OLD1','Stale listing')]});await later;
+ assert(!view());assert(!pathCatalog.has(original));assert(!sessionStorage.getItem(authRecord));
+ requestAPI=api;
+ access={token:'fixture-only',expires:Date.now()+100000,data:{history:[],program:{level:'BA'}}};
+ reviewGate={owner:access,status:'open',own:[],required:0};startPicks();go('path');
+ assert.equal(path().dates.current,1);assert(view().includes('Connect study plan'));
+ assert(!path().records.length);assert(path().years.some(y=>y.suggestions.length));
+ resetConnection();render();
+ console.log('PASS program catalog, partial data, session isolation, rating gate, first-year onboarding, missing scope and sign-out.');
+})()
 `);

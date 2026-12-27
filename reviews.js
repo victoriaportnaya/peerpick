@@ -5,7 +5,7 @@ function reviewList(){
  const labels=new Map(arr(access.data.history).map(x=>[[String(x.discipline_code).toUpperCase(),x.year,x.term].join('/'),x.title]));
  return access.reviewable.filter(x=>codeOK(x.course)&&typeof x.proof==='string'&&x.proof.length>0&&labels.has([x.course,x.year,x.term].join('/'))).map(x=>({
   code:x.course,year:x.year,term:x.term,title:labels.get([x.course,x.year,x.term].join('/'))||x.course,mine:x.mine
- }));
+ })).sort(byRecent);
 }
 const myReviewEntries=()=>Object.fromEntries(reviewList().filter(c=>c.mine).map(c=>[c.code,c.mine]));
 const actionable=c=>reviewList().find(x=>x.code===String(c.id).toUpperCase());
@@ -29,11 +29,11 @@ function reviewEmpty(){
 }
 function ratingBoard(){
  const list=reviewList(),pending=list.filter(x=>!x.mine),done=list.filter(x=>x.mine);
- const row=x=>'<div class="line verifiedRow"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+x.year+' / '+(x.year+1)+' · Term '+x.term+'</small></span><button class="secondary" data-a="rate" data-k="'+x.code+'">'+(x.mine?'Edit':'Rate')+'</button></div>';
+ const row=x=>'<div class="line verifiedRow"><span><strong>'+escapeText(x.title)+'</strong><small>'+x.code+' · '+uiText('Term ','Триместр ')+x.term+'</small></span><button class="secondary" data-a="rate" data-k="'+x.code+'">'+(x.mine?uiText('Edit','Змінити'):uiText('Rate','Оцінити'))+'</button></div>';
  const rated=[...averages.values()].sort((a,b)=>b.overall-a.overall);
  const previous=courses.filter(c=>readEditingKey(rateId(c))||state.myRatings?.[rateId(c)]);
- return '<section class="panel ratingsPanel"><div class="row"><h2>Rate your courses</h2><button class="text" data-a="reloadRatings">Refresh averages</button></div><p>KSE must confirm enrollment and the end of the term. Exam results are not checked. Your name and individual ratings stay hidden from other students. Averages are public after three verified students respond.</p>'+
- (list.length?(pending.length?'<button class="primary" data-a="rateNext">'+ic('star',17)+'Rate next course</button><h4>Not yet rated · '+pending.length+'</h4>'+pending.map(row).join(''):'<p class="outcome">You’ve rated every eligible course.</p>')+(done.length?'<h4>Your ratings · '+done.length+'</h4>'+done.map(row).join(''):''):reviewEmpty())+
+ return '<section class="panel ratingsPanel"><div class="row"><h2>'+uiText('Rate your courses','Оцініть курси')+'</h2><button class="text" data-a="reloadRatings">'+uiText('Refresh','Оновити')+'</button></div><p>'+uiText('Anonymous summaries after 3 reviews.','Анонімне зведення від трьох оцінок.')+'</p>'+
+ (list.length?(pending.length?'<button class="primary" data-a="rateNext">'+ic('star',17)+uiText('Rate next course','Оцінити курс')+'</button><h4>'+uiText('Not yet rated','Без оцінки')+' · '+pending.length+'</h4>'+byAcademicYear(pending,row):'<p class="outcome">You’ve rated every eligible course.</p>')+(done.length?'<h4>'+uiText('Your ratings','Ваші оцінки')+' · '+done.length+'</h4>'+byAcademicYear(done,row):''):reviewEmpty())+
  (previous.length?'<details><summary>Retired ratings</summary><p>Earlier unverified scores are excluded. You can still remove them.</p>'+previous.map(c=>'<button class="text" data-a="deleteLegacy" data-k="'+c.id+'">Remove '+c.title+'</button>').join(' ')+'</details>':'')+
  '</section><section class="panel ratingsPanel"><h2>Student averages</h2>'+
  (reviewStatus==='offline'?'<p>Ratings are unavailable.</p>':reviewStatus==='loading'?'<p>Loading ratings…</p>':!rated.length?'<p>There are no published averages yet.</p>':rated.map(x=>'<details><summary>'+escapeText(byId[x.course]?.title?x.course+' · ':'')+(byId[x.course]?.title||escapeText(x.course))+' · '+x.overall.toFixed(1)+' / 5</summary>'+ratingSummary(x)+'</details>').join(''))+'</section>';
@@ -51,7 +51,7 @@ function reviewDialog(code,sequence=false){
  const restricted=needsReviews(), t=uiText, done=restricted?gateCount():list.filter(x=>x.mine).length;
  const words={interest:['Цікавість','Нецікаво','Дуже цікаво'],difficulty:['Складність','Легко','Дуже складно'],workload:['Навантаження','Низьке','Високе'],usefulness:['Користь','Низька','Висока']};
  const labels=goalLocale==='uk'?dimensions.map(([k])=>[k,...words[k]]):dimensions;
- const options=list.map(x=>'<option value="'+x.code+'" '+(x.code===code?'selected':'')+'>'+escapeText(x.title)+' · '+x.code+(x.mine?t(' · Rated',' · Оцінено'):'')+'</option>').join('');
+ const options=byAcademicYear(list,x=>'<option value="'+x.code+'" '+(x.code===code?'selected':'')+'>'+escapeText(x.title)+' · '+x.code+(x.mine?t(' · Rated',' · Оцінено'):'')+'</option>',true);
  const picker='<label class="reviewPicker"><span>'+t('Course','Курс')+'</span><span class="select"><select id="rateWhich" aria-label="'+t('Course to rate','Курс для оцінювання')+'">'+options+'</select>'+ic('down',16)+'</span></label>';
  const scales=labels.map(([k,n,l,r])=>'<fieldset class="scale"><legend>'+n+'</legend><div>'+[1,2,3,4,5].map(v=>'<label><input type="radio" name="'+k+'" value="'+v+'" '+(c.mine?.[k]===v?'checked':'')+'><span>'+v+'</span></label>').join('')+'</div><div class="scaleHint"><small>'+l+'</small><small>'+r+'</small></div></fieldset>').join('');
  const next=list.some(x=>!x.mine&&!skippedReviews.has(x.code)&&x.code!==code);
