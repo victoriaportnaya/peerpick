@@ -138,6 +138,8 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
 #goalNote{color:var(--dim);gap:5px;font-size:.78rem}
 .goalSummary{border-top:1px solid #ece9f4;margin-top:10px;padding-top:12px;gap:5px 14px;font-size:.87rem;color:#554684}
 .goalSummary b{color:#412d93}.goalSummary span{flex:1 1 180px}
+.goalSummary .goalSpelling{flex:0 1 auto;color:#51418c;font-weight:600}
+.goalAlert .text{font-size:inherit;margin-left:4px;text-decoration:underline}
 .goalSummary .goalAvoid{flex:0 1 auto;color:#824524}
 #goalReport .goalAlert{font-size:.9rem;color:#7c4221;margin:8px 0 0}
 @media(max-width:720px){
@@ -319,3 +321,24 @@ p.tasteConsent{cursor:default}.tasteConsent svg{flex-shrink:0;margin-top:1px}
  .gateActions,.gateTools{justify-content:center;gap:6px 13px}
  .gateMeter{gap:5px}
 }
+.forecast{--accent:#6544d6;border-radius:13px;background:#f7f6fd;padding:13px 14px 11px;margin:0 0 14px;line-height:1.25;color:#302947;container-type:inline-size}
+.card .forecast{margin-top:auto}
+.card .forecast+.cardFoot{margin-top:0}
+.forecastTitle,.chance{display:flex;align-items:baseline;justify-content:space-between;column-gap:5px}
+.forecastTitle{font-size:.91rem;flex-wrap:wrap;margin-bottom:11px}
+.forecastTitle span,.forecastBasis{font-size:.79rem;color:#655f78}
+.chances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 19px}
+.chance{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 4px;font-size:.875rem;align-items:end}
+.chance b{font-size:.94rem;letter-spacing:-.02em;line-height:1.05;color:#5137b0;font-variant-numeric:tabular-nums}
+.chance i{display:block;height:5px;border-radius:8px;background:#e6e2f2;grid-column:1/-1}
+.chance i i{background:var(--accent)}
+.chance.difficulty,.chance.workload{--accent:#a76a24}
+.chance.difficulty b,.chance.workload b{color:#81501c}
+.chance.difficulty>i,.chance.workload>i{background:#ece4da}
+.forecastBasis{margin-top:11px}
+.forecastFull{margin-top:14px}
+.forecastFull p{font-size:.91rem;line-height:1.45;margin:10px 0 0}
+.forecastEmpty{font-size:.875rem;color:#655f78;margin:2px 0 14px}
+@container (max-width:310px){.chances{column-gap:12px}.chance{grid-template-columns:1fr}.chance b{font-size:1.02rem}}
+.goalAdjust{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.9rem;margin-top:9px;color:#51466e}
+.goalAdjust button{font-size:.875rem;background:#f2effc;color:#4c329e;font-weight:600;border-radius:8px;padding:6px 10px}

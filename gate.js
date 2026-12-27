@@ -127,7 +127,7 @@ function reviewGateScreen(){
  '';
  const primary=pending.length&&!error?'<button class="primary" data-a="rateNext">'+ic('star',17)+t(n?'Continue rating':'Rate a course',n?'Продовжити оцінювання':'Оцінити курс')+'</button>':'<button class="primary" data-a="reconnect">'+t('Reconnect KSE Hub','Підключити KSE Hub повторно')+'</button>';
  return '<section class="gateIntro">'+head+(note?'':'<p>'+info+'</p>'+progressBar())+warning+(note?'<p class="gateAlert">'+note+'</p>':'')+
- '<div class="gateActions">'+primary+refresh+'</div><p class="gatePrivacy">'+ic('lock',15)+t('Other students only see averages from 3 or more reviewers. Your name and individual scores stay private.','Інші студенти бачать лише середні оцінки від трьох і більше авторів. Ім’я та окремі бали приховані.')+'</p></section>'+tools+
+ '<div class="gateActions">'+primary+refresh+'</div><p class="gatePrivacy">'+ic('lock',15)+t('Other students only see summaries from 3 or more reviewers. Your name and individual scores stay private.','Інші студенти бачать лише зведені дані від трьох і більше авторів. Ім’я та окремі бали приховані.')+'</p></section>'+tools+
  (rated.length?'<details class="gateList"><summary>'+t('Your ratings','Ваші оцінки')+' · '+rated.length+'</summary>'+rated.map(row).join('')+'</details>':'')+
  (pending.length?'<section class="gateList"><h2>'+t('Choose a course','Оберіть курс')+' <small>· '+pending.length+'</small></h2>'+pending.map(row).join('')+'</section>':'');
 }

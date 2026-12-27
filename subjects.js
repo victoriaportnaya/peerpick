@@ -1,5 +1,10 @@
 // Vocabulary for local title and syllabus analysis. Course-specific materials stay out of the public site.
 const areas={
+ industrial:['Engineering and control','science',/industrial (?:automation|engineering)|control (?:systems|theory)|fluid dynamics|electronics|manufacturing|mechanical|thermodynamics|circuit|materials science|electrical|methods in engineering|engineering mechanics|civil engineering|embedded systems|робототех|автоматизац|електроні|електротех|механік[аиу] рідин|теорі.{1,3} керуван|систем.{0,3} керуван|інженерн.{1,3} (?:механік|математик)/],
+ venture:['Business and entrepreneurship','business',/\bbusiness(?:man|men|woman|women)?\b|venture capital|venture creation|entrepreneur|start ?up|бізнес|стартап|підприємниц/],
+ people:['Teams and leadership','business',/human resources|recruitment|teamwork|leadership|organizational|people management|\bhr\b|персонал|командн.{1,3} робот|лідерств|організаційн.{1,3} поведін/],
+ communication:['Speaking and negotiation','arts',/public speaking|presentations?|negotiat|interpersonal|debating|rhetoric|persua|ораторськ|публічн.{1,3} виступ|переговор|презентац|риторик|дебат/],
+ health:['Health and medicine','science',/epidemiolog|clinical|medical|medicine|pharma|health|медицин|медичн|здоров[яʼ]|епідеміолог|фармац/],
  probability:['Probability','math',/probabilit|martingale|stochastic|random variable|concentration inequal|ймовірн|випадков|стохаст|мартингал/],
  stochastic:['Stochastic processes','math',/stochastic process|markov|brownian|wiener process|random walk|poisson process|ланцюг.{1,5}марков|випадков.{0,4} процес|броунів/],
  matrices:['Linear algebra','math',/linear algebra|linear operator|eigenval|singular value|matrix|matrices|vector space|лінійн.{0,3} алгебр|матриц|власн.{1,3} значенн/],

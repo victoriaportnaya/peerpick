@@ -413,7 +413,7 @@ test(`
  p.topics=['math'];peers=[];averages.clear();reviewStatus='offline';go('discover');
  const baseline=cards();
  const ids=()=>[...cards().matchAll(/data-a="detail" data-k="([^"]+)"/g)].map(m=>m[1]);
- assert.equal(goalPaths.length,31);assert.equal(Object.keys(goalAreasUK).length,Object.keys(areas).length);
+ assert(goalPaths.length>=40);assert.equal(Object.keys(goalAreasUK).length,Object.keys(areas).length);
  for(const path of goalPaths){
   assert(path.skills.every(isArea));assert(readVector(goalVectors['@'+path.id]));
  }
@@ -456,5 +456,64 @@ test(`
  assert(!cards().includes('FIN4'));assert(!cards().includes('FIN5'));assert(!cards().includes('FIN6'));
  resetConnection();assert.equal(goal,null);assert.equal($('#goalInput').value,'');assert(!sessionStorage.getItem(goalStorage));
  console.log('PASS bilingual goals, exclusions, semantic matches, Hub eligibility, reset, no user text in cards or exports.');
+}
+`);
+
+test(`
+{
+ resetConnection();clearLocalExtras();p=blank();state.planned=[];state.onlyMine=false;
+ peers=[];averages.clear();reviewStatus='offline';go('discover');
+ const ids=()=>[...cards().matchAll(/data-a="detail" data-k="([^"]+)"/g)].map(m=>m[1]);
+ const engineer='want become an enginner',business='want become a businessman';
+ applyGoal(engineer);
+ assert.equal(first(),'PP-010');assert.equal(goal.paths[0].id,'engineer');
+ assert($('#goalReport').innerHTML.includes('Interpreted as “engineer”'));
+ assert.equal($('#goalInput').value,engineer);const engineering=ids();
+ for(const q of ['want become an engineer','Хочу стати інженером','engineer']){applyGoal(q);assert.deepEqual(ids(),engineering)}
+ applyGoal(business);assert.equal(first(),'PP-030');assert.equal(goal.paths[0].id,'founder');
+ const startup=ids();assert(!startup.includes('PP-010'));
+ for(const q of ['Хочу стати бізнесменом','I want to be a businesswoman','businessman','хочу відкрити кавʼярню']){applyGoal(q);assert.equal(first(),'PP-030')}
+ for(const [prompt,id] of [['software engineer','developer'],['data engineer','de'],['хочу працювати в IT','developer'],['I want to work in HR','hr'],['data scinetist','ds'],['Хочу стати маркетологом','market'],['Хочу покращити навички переговорів','talk']]){
+  applyGoal(prompt);assert.equal(goal.paths[0].id,id);assert(ids().length);assert(!cards().includes('undefined'));
+ }
+ assert(!extractGoal('I want to enjoy it').paths?.some(p=>p.id==='developer'));
+ applyGoal('engineer without programming');assert(!ids().includes('PP-010'));
+ const history=[row('PRV01','Programming in Python','enrolled',{year:2025,term:1,study:{source:'syllabus',topics:['programming']}})];
+ const mine={interest:5,difficulty:2,workload:4,usefulness:4};
+ const grant={course:'PRV01',year:2025,term:1,proof:'demo',mine};
+ const options=[row('PRV01','Programming in Python'),row('WAIT1','Advanced Engineering',undefined,{wait:1}),row('CLOSE1','Control Theory','cancelled'),row('MOD10','Programming Languages',undefined,{study:{source:'syllabus',topics:['programming']}}),row('MOD20','Academic Writing'),row('MOD30','Sculpture')];
+ access={token:'demo',expires:Date.now()+60000,infer:true,reviewable:[grant],data:{history,electives:{session:'Example',open:true,courses:options}}};
+ startPicks();applyGoal('I want to be a lawyer');
+ assert($('#goalReport').innerHTML.includes('related skills'));assert(ids().includes('MOD20'));
+ applyGoal('I want to study ZzzNonexistent');
+ assert($('#goalReport').innerHTML.includes('usual suggestions'));
+ assert.deepEqual(ids().sort(),['MOD10','MOD20','MOD30']);
+ applyGoal('Хочу вивчати шахи');assert($('#goalReport').innerHTML.includes('Близьких збігів немає'));
+ applyGoal('I want an easy course without programming');assert(!ids().includes('MOD10'));
+ assert($('#goalReport').innerHTML.includes('Too few ratings'));
+ const c=byId.MOD10;
+ let estimate=forecastFor(c);
+ assert(estimate.weak&&estimate.local===1&&estimate.high.interest>50&&estimate.high.usefulness>50);
+ assert(estimate.high.difficulty<50&&estimate.high.workload>50);assert.equal(forecastFor(byId.MOD30),null);
+ mine.interest=1;learnFavorites();assert(forecastFor(c).high.interest<50);
+ access.mutedAreas=['programming'];learnFavorites();assert.equal(forecastFor(c),null);
+ access.mutedAreas=[];access.infer=false;learnFavorites();assert.equal(forecastFor(c),null);
+ const scores={overall:3.1,interest:3,difficulty:4,usefulness:3.2,workload:2};
+ averages.set('MOD10',scores);assert.equal(forecastFor(c),null);
+ const high={interest:60,usefulness:45,difficulty:75,workload:20};
+ averages.set('MOD10',{...scores,high});
+ averages.set('MOD20',{...scores,high:{...high,difficulty:20,workload:70}});
+ assert.deepEqual(forecastFor(c).high,high);assert(!forecastFor(c).personal);
+ similar.set('MOD10',{...scores,reason:'both',high:{...high,interest:85}});
+ assert.equal(forecastFor(c).high.interest,85);assert.equal(scoreOf(c).high.interest,60);
+ applyGoal('I want something easy');assert.equal(first(),'MOD20');assert.equal(ids().length,2);
+ applyGoal('I want a light workload');assert.equal(first(),'MOD10');
+ assert(cards().includes('85%')&&cards().includes('Similar students')&&cards().includes('Heavy workload'));
+ detail('MOD10');assert(modal.innerHTML.includes('4 or 5 out of 5'));modal.close();
+ changeLanguage('uk');assert(cards().includes('Сподобається')&&cards().includes('Багато роботи'));
+ p.vs=['MOD10','MOD20'];compareView();assert($('#special').innerHTML.includes('Прогноз · Буде корисно'));
+ assert(!JSON.stringify(exportData()).includes('85%'));
+ resetConnection();assert.equal(forecastFor(c),null);assert(!cards().includes('Similar students'));
+ console.log('PASS typo and career searches, narrow rounds, exclusions, bilingual forecasts, source labels, preference ranking, edits and privacy.');
 }
 `);

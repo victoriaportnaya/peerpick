@@ -61,7 +61,7 @@ function reviewDialog(code,sequence=false){
  show(c.mine?t('Edit your rating','Змініть оцінку'):t('Rate a past course','Оцініть курс'),
  '<div id="verifiedReview" data-series="'+(sequence?'yes':'no')+'"><div class="reviewMeta"><span>'+ic('check',16)+t('Enrollment verified · Term ended','Зарахування підтверджено · Триместр завершено')+'</span><span>'+done+' / '+(restricted?reviewTarget():list.length)+'</span></div>'+
  picker+'<p class="reviewPeriod">'+c.year+' / '+(c.year+1)+t(' · Term ',' · Триместр ')+c.term+'</p>'+
- '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Only averages from 3+ students are shared. Your name stays private.','Інші бачать лише середні оцінки від трьох студентів. Ваше ім’я приховане.')+'</span></div>'+
+ '<div id="scoreForm">'+scales+'</div><div class="reviewPrivacy">'+ic('lock',17)+'<span>'+t('Only summaries from 3+ students are shared. Your name stays private.','Інші бачать лише зведені дані від трьох і більше студентів. Ваше ім’я приховане.')+'</span></div>'+
  '<div id="tasteContribution">'+contributionChoice()+'</div><details class="reviewNote"><summary>'+t('Private note · this tab only','Приватна нотатка · лише в цій вкладці')+'</summary><textarea rows="2" maxlength="1600" id="reflection" aria-label="Private note">'+escapeText(state.reflections?.[code]||'')+'</textarea><button class="text" data-a="keepNote" data-k="'+code+'">'+t('Save note only','Зберегти лише нотатку')+'</button></details><p class="warn" role="status" id="rateMessage"></p></div>',controls);
 }
 function rememberNote(code){

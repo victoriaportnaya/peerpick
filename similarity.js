@@ -46,7 +46,7 @@ function tasteSettings(){
  show('Similar students','<div class="tasteInfo"><p class="outcome" role="status">'+statusText()+'</p>'+
  '<p>Shared favorites count more than interests alone. A favorite is a course you rated 4 or 5 for interest. At least three similar reviewers are needed.</p>'+
  '<label class="tasteOption"><input type="checkbox" id="matchWithTopics" '+(access.useTopics?'checked':'')+'><span><b>Use my interests in this tab</b><small>Send selected topics to PeerPick for matching. Favorites count automatically.</small></span></label>'+
- (ready?'<label class="tasteOption"><input type="checkbox" id="shareTaste" '+(sharing?'checked':'')+' '+(!sharing&&!reviewList().some(x=>x.mine)?'disabled':'')+'><span><b>Help other students with similar tastes</b><small>'+(!sharing&&!reviewList().some(x=>x.mine)?'Available after your first review. ':'')+'Let shared preferences give your reviews more weight. Others see only averages. Switch off to remove matching data and keep ratings.</small></span></label>':'<p>Refresh reviews to manage your sharing preference.</p>')+
+ (ready?'<label class="tasteOption"><input type="checkbox" id="shareTaste" '+(sharing?'checked':'')+' '+(!sharing&&!reviewList().some(x=>x.mine)?'disabled':'')+'><span><b>Help other students with similar tastes</b><small>'+(!sharing&&!reviewList().some(x=>x.mine)?'Available after your first review. ':'')+'Let shared preferences give your reviews more weight. Others see only group summaries. Switch off to remove matching data and keep ratings.</small></span></label>':'<p>Refresh reviews to manage your sharing preference.</p>')+
  '<div class="tasteOverview"><div class="badges">'+(names.map(n=>'<span class="tag">'+n+'</span>').join('')||'No interests selected yet.')+'</div>'+
  (set.length?'<details><summary>Your favorites · '+set.length+'</summary>'+set.map(x=>'<div class="line">'+escapeText(x.title)+'</div>').join('')+'</details>':'<span>No favorites yet</span>')+'</div>'+
  '<p class="warn" id="tasteError" role="status"></p></div>',
@@ -95,6 +95,6 @@ async function applyTaste(btn){
   try{sessionStorage.setItem(authRecord,JSON.stringify(owner))}catch{}
   if(!btn.isConnected)return;
   if(!field)return tasteSettings();
-  modal.close();render();msg(sharing?'Preferences saved. Helping similar students.':'Preferences saved. Your reviews count toward public averages only.');
+  modal.close();render();msg(sharing?'Preferences saved. Helping similar students.':'Preferences saved. Your reviews now count only toward group summaries for the whole course.');
  }finally{btn.disabled=false}
 }

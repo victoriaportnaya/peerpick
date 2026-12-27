@@ -172,14 +172,17 @@ function evaluateCourse(c){
  const match=hasGoal()?goalMatch(c):null;
  const base=interest+prep+24*history.strength+community+(content?.points||0);
  // Keep history, favorites and verified feedback as tie breakers for the current goal.
- const rank=match?(match.relevant?100+match.points:0)+base*.35:base;
- return {...e,history,rating,personal,community,content,rank,goal:match};
+ const preference=match?preferenceFit(c,goal):null;
+ const bonus=preference===null?0:(preference-50)*(goal.focus.length ? .30 : 1);
+ const rank=match?(match.relevant?100:0)+match.points+bonus+base*.35:base;
+ return {...e,history,rating,personal,community,content,rank,goal:match,preference};
 }
 
 function reasons(c,e,full=false){
  const lines=[];
  const add=(icon,txt)=>lines.push('<div>'+ic(icon,15)+'<span>'+txt+'</span></div>');
- if(e.goal?.relevant)add('discover',goalReason(e.goal,full));
+ if(e.goal?.relevant||e.goal?.supporting)add('discover',goalReason(e.goal,full));
+ if(e.preference!=null)add('magic',uiText('Forecast for your preferences','Прогноз за вашими вподобаннями')+' · '+goal.preferences.map(x=>x[goalLocale==='uk'?3:2]).join(' · '));
  if(e.content)add('magic',contentReason(e.content,full));
  if(e.hits.length)add('magic',uiText('Your interest in ','Ваші інтереси · ')+e.hits.map(subjectName).join(uiText(' and ', ' і ')));
  if(e.met.length)add('check',uiText('Background in ','Підготовка · ')+e.met.slice(0,full?5:2).map(skillName).join(uiText(' and ', ' і ')));

@@ -3,6 +3,11 @@ const inferFlag='peerpick.infer';
 const sourceNames={reference:'Reference syllabus',syllabus:'Syllabus',description:'Course description',proposal:'Syllabus proposal',local:'Added syllabus',title:'Course title and code'};
 const subjectTitle=k=>areas[k]?.[0]||subjects[k]||'Other';
 const associationGroups=[
+ ['industrial','robotics','physics','dynamics','signal','computational'],
+ ['venture','products','finance','accounting','management','marketing'],
+ ['health','biology','research','stats'],
+ ['people','management','psychology','communication'],
+ ['communication','writing','media','diplomacy'],
  ['probability','stochastic','randommatrix','risk','stats','series'],
  ['optimization','decision','transport','games','models'],
  ['computational','models','algorithms','optimization'],
@@ -181,7 +186,7 @@ function showLearned(){
  const list=m?.fav.map(f=>'<div class="sourceCourse"><strong>'+escapeText(f.title)+'</strong><small>'+sourceNames[f.source]+(f.vector?' · Semantic match using '+evidenceLabel(f.vector.source):' · Topic matching')+'</small><p>'+f.keys.map(subjectTitle).join(' · ')+'</p><button class="text" data-a="addStudy" data-k="'+f.code+'">'+(f.source==='local'?'Change syllabus':'Add syllabus text')+'</button></div>').join('');
  const filters=m?.order.map(k=>'<button data-a="muteArea" data-k="'+k+'" class="pill '+(m.muted.has(k)?'':'active')+'" aria-pressed="'+!m.muted.has(k)+'">'+ic(m.muted.has(k)?'plus':'check',14)+subjectTitle(k)+'</button>').join('');
  show('Interests from favorites','<div class="learnPanel">'+summary+
- '<p class="fine">This comparison runs in this tab. Inferred interests stay out of your shared profile. Reference syllabi can differ by term. Where no material matches, PeerPick uses the title and code.</p>'+
+ '<p class="fine">Past ratings also inform the forecasts for all four criteria. Turn off this setting to exclude your own history from those forecasts. This comparison runs in this tab. Inferred interests stay out of your shared profile. Reference syllabi can differ by term. Where no material matches, PeerPick uses the title and code.</p>'+
  (m?(filters?'<h4>Topics used for matching</h4><div class="pills">'+filters+'</div>':'')+(list?'<h4>Where the topics came from</h4>'+list:'<p class="outcome">Rate a past course to get started.</p>'):'<p class="outcome">Automatic interests are off. Your selected interests and peer reviews still apply.</p>')+'</div>',
  '<button class="text" data-a="toggleInference">'+(inferenceOn()?'Turn off':'Use my favorites')+'</button><button class="secondary" data-a="peers">Peer reviews</button><button class="primary" data-a="viewMatches">View matches</button>');
 }
