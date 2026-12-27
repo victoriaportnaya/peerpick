@@ -192,6 +192,7 @@ assert(!sessionStorage.getItem(dataKey).includes('example-only'));
 matchClick('instantTopic','code');
 const positive={overall:5,interest:5,difficulty:3,workload:3,usefulness:5};
 const negative={overall:1,interest:1,difficulty:1,workload:1,usefulness:1};
+assert(!courseMeta(byId.CS200).includes('Past round'));
 const base=ev(byId.CS200).rank;
 averages.set('CS200',positive);assert.equal(ev(byId.CS200).rank,base+16);
 averages.set('CS200',negative);assert.equal(ev(byId.CS200).rank,base-16);
@@ -442,6 +443,8 @@ test(`
  assert.equal(chosenTopics().includes('finance'),false);
  assert(!JSON.stringify(exportData()).includes('want to become'));
  applyGoal(ukrainian);assert.deepEqual(ids(),ranked);
+ const testHit={titleRole:{id:'ml',en:'Machine learning',uk:'Машинне навчання'},hits:[{k:'learning'}],words:[]};
+ assert.equal((goalReason(testHit).match(/Машинне навчання/g)||[]).length,1);
  assert.equal(goal.lang,'uk');assert(!cards().includes('Моделювати зміни цін'));detail('PP-001');assert(modal.innerHTML.includes('Моделювати зміни цін'));modal.close();assert(!cards().includes('undefined'));
  assert($('#goalReport').innerHTML.includes('Випадкові процеси'));detail(first());assert(modal.innerHTML.includes('Чому цей курс?'));modal.close();
  goalClick('goalToggle');assert(!goalOnly);assert($('#listHead').innerHTML.includes('54'));

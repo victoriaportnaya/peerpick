@@ -213,7 +213,9 @@ function goalReason(m,full=false){
  if(!parts.length&&m.core)parts.push(uk?'Фінансове моделювання':'Financial modeling');
  const text=parts.join(' · ')||(m.source==='syllabus'?(uk?'Збіг за змістом силабуса':'Similar syllabus content'):(uk?'Схожа тематика курсу':'Similar course content'));
  const use=path?.id==='quant'&&quantUses[m.use]?.[uk?1:0];
- const intro='<b>'+(m.supporting?(uk?'Суміжна тема':'Related topic'):main)+'</b> · '+text;
+ const label=m.supporting?(uk?'Суміжна тема':'Related topic'):main;
+ const detail=parts.length?[...new Set(parts)].filter(k=>canonical(k)!==canonical(label)).join(' · '):text;
+ const intro='<b>'+label+'</b>'+(detail?' · '+detail:'');
  if(!full)return use&&parts.length?'<b>'+parts[0]+'</b> · '+use:intro;
  const why=use?' '+use:path?(uk?' '+path.reasonUK:' '+path.reasonEN):'';
  const source=m.meaning>.02&&m.source==='syllabus'?(uk?'Враховано зміст силабуса.':'Syllabus similarity contributed to this match.'):

@@ -33,7 +33,7 @@ function scoreStrip(r,mine=false){
 function courseMeta(c){
  const year=studyInt(c.studyYear)||(c.track?studyInt(c.year):0);
  const terms=[...new Set([termNo(c.term),...arr(c.offers).map(o=>termNo(o.term))].filter(Boolean))].sort();
- return [c.id,planUnits(c.ects)?displayECTS(planUnits(c.ects)):'',year?yName(year):'',terms.map(n=>uiText('T','Т')+n).join(' / '),!picks?.active&&picks?.ids.has(c.id)?uiText('Past round','Минулий набір'):''].filter(Boolean).join(' · ');
+ return [c.id,planUnits(c.ects)?displayECTS(planUnits(c.ects)):'',year?yName(year):'',yearInt(c.academicYear)?ySpan(c.academicYear):'',terms.map(n=>uiText('T','Т')+n).join(' / ')].filter(Boolean).join(' · ');
 }
 function vsButton(c,small=false){
  const on=p.vs.includes(c.id),label=on?uiText('Remove from comparison','Вилучити з порівняння'):uiText('Compare','Порівняти');
@@ -47,7 +47,7 @@ function summaryBox(c){
  const r=scoreOf(c),entry=actionable(c);
  return '<section class="feedbackBlock"><div class="row"><h4>'+uiText('Student ratings','Оцінки студентів')+'</h4>'+
  (entry?'<button class="text" data-a="rate" data-k="'+entry.code+'">'+(entry.mine?uiText('Edit my rating','Змінити оцінку'):uiText('Rate course','Оцінити курс'))+'</button>':'')+'</div>'+
- scoreStrip(r)+(r?descriptors(r):'')+'<small>'+uiText('Averages need 3 ratings. Each tag needs 3 votes.','Середні оцінки доступні від трьох студентів. Кожен тег теж потребує трьох голосів.')+'</small></section>';
+ scoreStrip(r)+(r?descriptors(r):'')+'<small>'+(r?uiText('Averages and tags · 3+ votes each','Оцінки й теги · від 3 голосів за кожен'):uiText('Averages appear after 3 students rate the course.','Середні бали з’являться після 3 оцінок.'))+'</small></section>';
 }
 function syllabusUrl(data){
  const {type,id}=data||{};
@@ -71,7 +71,7 @@ async function getSyllabus(c){
  const url=syllabusUrl(data);
  const label=url?(data.type==='folder'?t('Course materials','Матеріали курсу'):t('Open syllabus','Відкрити силабус')):t('Find in KSE Hub','Знайти в KSE Hub');
  slot.innerHTML='<a class="'+(url?'primary':'secondary')+'" href="'+escapeText(url||'https://hub.kse.today/electives')+'" referrerpolicy="no-referrer" rel="noopener noreferrer" target="_blank">'+ic('book',17)+label+' ↗</a>'+
- (!url?'<small>'+(failed?t('Link unavailable','Посилання недоступне'):t('No direct link','Немає прямого посилання'))+' · '+c.id+'</small>':'');
+ (!url?'<small>'+(failed?t('Link unavailable','Посилання недоступне'):t('No direct link','Немає прямого посилання'))+'</small>':'');
 }
 function showCourse(c,body,actions=''){
  show(c.title,'<div class="docLine"><span>'+courseMeta(c)+'</span><div id="syllabusSlot" aria-live="polite">'+uiText('Checking syllabus…','Шукаємо силабус…')+'</div></div>'+summaryBox(c)+body,actions);
