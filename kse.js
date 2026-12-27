@@ -1,7 +1,7 @@
 // Only the registered Pages callback handles a Hub response. Never log the query.
 (async()=>{
  const query=new URLSearchParams(window.location.search);
- window.history.replaceState(null,'','/peerpick/kse.html');
+ window.history.replaceState(null,'','/kse.html');
  const go=reason=>window.location.replace('./#hub='+reason);
  const key=/^[a-zA-Z0-9_-]{43}$/;
  const single=name=>query.getAll(name).length===1?query.get(name):null;

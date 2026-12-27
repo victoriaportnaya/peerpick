@@ -1,6 +1,6 @@
 # PeerPick
 
-[Open the elective finder](https://victoriaportnaya.github.io/peerpick/)
+[Open the elective finder](https://peerpick.study/)
 
 PeerPick is an independent planning tool for KSE students. It runs as a static site on GitHub Pages with no build step. Open `index.html` locally or serve this directory with a static file server.
 
@@ -82,4 +82,4 @@ Each review has four scores from 1 to 5 for interest, difficulty, workload and u
 
 **Export my data** creates a JSON or CSV file on the device. Files may include private notes and academic records. Exports omit session credentials, course permissions, editing keys and files received from other students.
 
-KSE Hub launches `https://victoriaportnaya.github.io/peerpick/` and returns sign-ins to `https://victoriaportnaya.github.io/peerpick/kse.html`. This page removes the query string, checks the sign-in state in the original tab and posts the one-time code to the PeerPick server at `peerpick-kse.ikucha.chatgpt.site`. That server checks the pending request and exchanges the code using PKCE S256. The Hub client secret, PKCE verifier and Hub tokens stay on the server. The app receives a single-use import ticket tied to the same tab. Never commit credentials or log callback URLs.
+KSE Hub launches `https://peerpick.study/` and returns sign-ins to `https://peerpick.study/kse.html`. This page removes the query string, checks the sign-in state in the original tab and posts the one-time code to the PeerPick server at `peerpick-kse.ikucha.chatgpt.site`. That server checks the pending request and exchanges the code using PKCE S256. The Hub client secret, PKCE verifier and Hub tokens stay on the server. The app receives a single-use import ticket tied to the same tab. Never commit credentials or log callback URLs.

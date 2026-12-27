@@ -49,7 +49,7 @@ function showConnection(reconnect=false){
  const intro=t('Rate 5 different past courses to unlock PeerPick. Your earlier verified ratings count. Share My courses and Timetable to rate new courses.','Для доступу до PeerPick оцініть 5 різних курсів. Попередні підтверджені оцінки враховано. Для нових надайте доступ до My courses і Timetable.');
  const consent='<p class="loginIntro">'+ic('magic',19)+intro+'</p><p class="fine">'+t('PeerPick is an independent project by ','PeerPick — незалежний проєкт ')+
  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/victoriaportnaya">victoriaportnaya</a>. '+(contact?t('For deletion or support, contact ','Видалення даних і підтримка — ')+escapeText(contact)+'.':'')+'</p>'+
- '<p class="outcome">'+t('KSE Hub returns you to ','Після входу KSE Hub поверне вас на ')+'<b>victoriaportnaya.github.io</b>. '+t('The PeerPick server at ','Сервер PeerPick на ')+'<b>peerpick-kse.ikucha.chatgpt.site</b> '+t('exchanges the one-time code and processes the records you select.','обмінює одноразовий код і обробляє вибрані вами дані.')+'</p>'+
+ '<p class="outcome">'+t('KSE Hub returns you to ','Після входу KSE Hub поверне вас на ')+'<b>peerpick.study</b>. '+t('The PeerPick server at ','Сервер PeerPick на ')+'<b>peerpick-kse.ikucha.chatgpt.site</b> '+t('exchanges the one-time code and processes the records you select.','обмінює одноразовий код і обробляє вибрані вами дані.')+'</p>'+
  '<details><summary>'+t('How PeerPick handles your data','Як PeerPick працює з даними')+'</summary><p>'+t('Hub shares basic profile data to verify student status. PeerPick discards names and emails. A course-specific identifier allows one editable rating per student. You can delete ratings in Peer reviews.','Hub передає базові дані для перевірки статусу студента. PeerPick видаляє ім’я й електронну адресу. Окремий ідентифікатор для кожного курсу дозволяє залишити одну оцінку, змінити або видалити її у відгуках.')+'</p>'+
  '<p>'+t('Sign-in and selected records stay in this tab for up to one hour. A single-use encrypted transfer expires after two minutes. Applied profile fields stay in this tab until cleared.','Сеанс і вибрані дані доступні в цій вкладці до години. Зашифрована одноразова передача дійсна дві хвилини. Дані, внесені в профіль, залишаються у вкладці до очищення.')+'</p></details>';
  const status=reviewStatus==='loading'?t('Checking the server…','Перевіряємо з’єднання…'):reviewStatus==='offline'?t('Could not reach PeerPick. Try again later.','Не вдалося під’єднатися до PeerPick. Спробуйте пізніше.'):t('Automatic import is waiting for the KSE app credentials. You can still use files and export your data.','Автоматичний імпорт недоступний. Можна імпортувати файл або експортувати дані.');
@@ -84,7 +84,7 @@ async function login(){
   if(!button.isConnected||!modal.open)return;
   const auth=new URL(authorize),state=auth.searchParams.get('state');
   if(auth.origin!=='https://api.kse.today'||auth.pathname!=='/apps/oauth/authorize'||
-     auth.searchParams.get('redirect_uri')!=='https://victoriaportnaya.github.io/peerpick/kse.html'||
+     auth.searchParams.get('redirect_uri')!=='https://peerpick.study/kse.html'||
      auth.searchParams.get('code_challenge_method')!=='S256'||!/^[\w-]{43}$/.test(state||''))throw Error('Invalid sign-in response');
   sessionStorage.setItem(inferFlag,$('#autoFavorites')?.checked?'yes':'no');
   sessionStorage.setItem(topicFlag,$('#useTopics')?.checked?'yes':'no');

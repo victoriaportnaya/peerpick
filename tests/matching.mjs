@@ -163,7 +163,7 @@ await test(`
   saved=body;return {mine:body.scores||null};
  };
  modal.close();offerReviews(true);assert(!modal.open);
- window.location={hash:'#hub='+'a'.repeat(43),pathname:'/peerpick/'};
+ window.location={hash:'#hub='+'a'.repeat(43),pathname:'/'};
  window.history={replaceState(){window.location.hash=''}};
  sessionStorage.setItem(proofName,'example-verifier');
  assert(await restoreLogin());startPicks();showGuide(true);
